@@ -68,6 +68,15 @@
 <tr><td><code>11 0cc 100</code></td><td>CALL cc, a16</td><td>24</td><td>12</td></tr>
 <tr><td><code>11 0cc 000</code></td><td>RET cc</td><td>20</td><td>8</td></tr>
 </table>
+<h2>The CB prefix</h2>
+<p><code>CB</code>, then a second byte: <code>bb ooo rrr</code>, where rrr is the r8 index.</p>
+<table>
+<tr><th>Second byte</th><th>Instruction</th><th>T-cycles</th><th>With [HL]</th></tr>
+<tr><td><code>00 000 rrr</code></td><td>RLC r8</td><td>8</td><td>16</td></tr>
+<tr><td><code>00 001 rrr</code></td><td>RRC r8</td><td>8</td><td>16</td></tr>
+<tr><td><code>00 010 rrr</code></td><td>RL r8</td><td>8</td><td>16</td></tr>
+<tr><td><code>00 011 rrr</code></td><td>RR r8</td><td>8</td><td>16</td></tr>
+</table>
 <h2>The operation index (ooo)</h2>
 <table>
 <tr><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th></tr>

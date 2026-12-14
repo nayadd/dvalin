@@ -297,6 +297,9 @@ step :: proc(cpu: ^Cpu) -> int{
         case 0x1F:          rra(cpu)
                             return 4
 
+        case 0xCB:          cb_op:= fetch8(cpu) 
+                            return step_cb(cpu, cb_op)
+
         case:               fmt.panicf("unimplemented opcode %02X at %04X", op_code, pc)
     }
 }
@@ -499,51 +502,81 @@ sp_plus_e8 :: proc(cpu: ^Cpu) -> u16{
 
 
 rlca :: proc(cpu: ^Cpu){
-    a := cpu.r.a
-    bit7:= a >> 7
-    new_a := (a << 1) | bit7 
-    cpu.r.f.c = true if bit7 == 1 else false
+    cpu.r.a = rlc(cpu, cpu.r.a)
     cpu.r.f.z = false
-    cpu.r.f.h = false
-    cpu.r.f.n = false
-    cpu.r.a = new_a
 }
 
 rrca :: proc(cpu: ^Cpu){
-    a := cpu.r.a
-    bit0:= a & 0x01   
-    new_a := (a >> 1) | (bit0 << 7)
-    cpu.r.f.c = true if bit0 == 1 else false
+    cpu.r.a = rrc(cpu, cpu.r.a)
     cpu.r.f.z = false
-    cpu.r.f.h = false
-    cpu.r.f.n = false
-    cpu.r.a = new_a
 }
 
 rla :: proc(cpu: ^Cpu){
-    a := cpu.r.a
-    old_c := u8(cpu.r.f.c)
-    bit7:= a >> 7
-    new_a := (a << 1) | old_c
-    cpu.r.f.c = true if bit7 == 1 else false
+    cpu.r.a = rl(cpu, cpu.r.a)
     cpu.r.f.z = false
-    cpu.r.f.h = false
-    cpu.r.f.n = false
-    cpu.r.a = new_a
 }
 
 rra :: proc(cpu: ^Cpu){
-    a := cpu.r.a
-    old_c := u8(cpu.r.f.c)
-    bit0:= a & 0x01   
-    new_a := (a >> 1) | (old_c << 7)
-    cpu.r.f.c = true if bit0 == 1 else false
+    cpu.r.a = rr(cpu, cpu.r.a)
     cpu.r.f.z = false
-    cpu.r.f.h = false
-    cpu.r.f.n = false
-    cpu.r.a = new_a
 }
 
-// a := u8(0b1000_0001)
-// a << 1      // 0000 0010: the top bit is gone
-// a >> 7      // 0000 0001: only the top bit is left, now at the bottom
+rlc :: proc(cpu: ^Cpu, v: u8) -> u8{
+    bit7:= v >> 7
+    new_v := (v << 1) | bit7 
+    cpu.r.f.c = true if bit7 == 1 else false
+    cpu.r.f.z = true if new_v == 0 else false
+    cpu.r.f.h = false
+    cpu.r.f.n = false
+    
+    return new_v
+}
+
+rrc :: proc(cpu: ^Cpu, v: u8) -> u8{
+    bit0:= v & 0x01   
+    new_v := (v >> 1) | (bit0 << 7)
+    cpu.r.f.c = true if bit0 == 1 else false
+    cpu.r.f.z = true if new_v == 0 else false
+    cpu.r.f.h = false
+    cpu.r.f.n = false
+
+    return new_v
+}
+
+rl :: proc(cpu: ^Cpu, v: u8) -> u8{
+    old_c := u8(cpu.r.f.c)
+    bit7:= v >> 7
+    new_v := (v << 1) | old_c
+    cpu.r.f.c = true if bit7 == 1 else false
+    cpu.r.f.z = true if new_v == 0 else false
+    cpu.r.f.h = false
+    cpu.r.f.n = false
+
+    return new_v
+}
+
+rr :: proc(cpu: ^Cpu, v: u8) -> u8{
+    old_c := u8(cpu.r.f.c)
+    bit0:= v & 0x01   
+    new_v := (v >> 1) | (old_c << 7)
+    cpu.r.f.c = true if bit0 == 1 else false
+    cpu.r.f.z = true if new_v == 0 else false
+    cpu.r.f.h = false
+    cpu.r.f.n = false
+    
+    return new_v
+}
+
+step_cb :: proc(cpu: ^Cpu, op: u8) -> int{
+    idx := op&0x07
+    reg := get_r8(cpu, idx)
+
+    switch op{
+        case 0x00..=0x07:  set_r8(cpu, idx, rlc(cpu, reg))
+        case 0x08..=0x0F:  set_r8(cpu, idx, rrc(cpu, reg))
+        case 0x10..=0x17:  set_r8(cpu, idx, rl(cpu, reg))
+        case 0x18..=0x1F:  set_r8(cpu, idx, rr(cpu, reg))
+        case: fmt.panicf("unknown operation %02x", op)
+    }
+    return 16 if idx ==6 else 8
+}

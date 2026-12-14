@@ -1,0 +1,144 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Lesson 16 · The CB prefix</title>
+<link rel="stylesheet" href="../assets/style.css"><script src="../assets/quiz.js"></script><script src="../assets/cb-drill.js"></script></head><body><main>
+<div class="kicker">Lesson 16 · Milestone: Tetris</div>
+<h1>A second page of opcodes</h1>
+<p class="lede">The byte <code>CB</code> opens a second table of 256 instructions. Today you'll handle the prefix and the first 32 of them: your four rotations, on every register. About 25 minutes.</p>
+
+<h2>A prefix byte</h2>
+<p>The CPU ran out of single-byte opcodes, so <code>CB</code> means "the next byte is from the other table":</p>
+<pre><code>CB 13    RL E</code></pre>
+<p>In Ruby terms, your <code>step</code> gets one new case:</p>
+<pre><code>when 0xCB
+  step_cb(fetch8)    # the second byte picks the instruction</code></pre>
+<p>And the second table is far more regular than the first. Every one of its 256 bytes splits the same way:</p>
+<pre><code>CB 13 = 00 010 011
+        ^^ ^^^ ^^^
+        |   |   register: the r8 index (3 = E)
+        |   operation (2 = RL)
+        block: 00 for rotates and shifts</code></pre>
+<p>That's the same <code>dest</code>/<code>source</code> split you use for the <code>40–BF</code> blocks.</p>
+
+<h2>Today's 32</h2>
+<table>
+<tr><th>Operation bits</th><th>Bytes</th><th>Instruction</th><th>Like</th></tr>
+<tr><td><code>000</code></td><td><code>00–07</code></td><td>RLC r8</td><td>RLCA</td></tr>
+<tr><td><code>001</code></td><td><code>08–0F</code></td><td>RRC r8</td><td>RRCA</td></tr>
+<tr><td><code>010</code></td><td><code>10–17</code></td><td>RL r8</td><td>RLA</td></tr>
+<tr><td><code>011</code></td><td><code>18–1F</code></td><td>RR r8</td><td>RRA</td></tr>
+</table>
+<p>They take <strong>8 cycles</strong> in total (4 for <code>CB</code>, 4 for the second byte), or <strong>16</strong> with <code>[HL]</code>, which needs a read and a write.</p>
+
+<h2>Try it</h2>
+<p>Decode a few before you write code. Aim for four right in a row.</p>
+<div class="task" data-cb-drill></div>
+
+<h2>The Z flag: the catch</h2>
+<p>You guessed at this before the lesson. The CB rotates set Z properly: <strong>on if the result is 0</strong>. The four one-byte versions from Lesson 15 always clear it.</p>
+<table>
+<tr><th></th><th>Z</th><th>N</th><th>H</th><th>C</th></tr>
+<tr><td>RLC, RRC, RL, RR (CB)</td><td>result is 0</td><td>0</td><td>0</td><td>the bit that falls off</td></tr>
+<tr><td>RLCA, RRCA, RLA, RRA</td><td>0</td><td>0</td><td>0</td><td>the bit that falls off</td></tr>
+</table>
+<p>So <code>RLC A</code> (<code>CB 07</code>) and <code>RLCA</code> (<code>07</code>) give the same A and C, but not always the same Z. There's no deep reason: it's how the hardware was built.</p>
+<p class="sidenote">Flags and cycles are from the <a href="https://gbdev.io/gb-opcodes/optables/">opcode table</a>, which has a separate tab for the CB prefix.</p>
+
+<h2>One proc, two uses</h2>
+<p>As you saw before the lesson, a rotate can take a value and return the new one, like <code>alu_inc</code>:</p>
+<pre><code>rlc(cpu, v) -&gt; u8      # sets Z, N, H, C, returns the rotated value</code></pre>
+<p>Then <code>RLC r8</code> reads the register, calls it, and writes the result back. And <code>RLCA</code> can call it too, then clear Z. Your <code>rlca_test</code> and friends will tell you if that change breaks anything.</p>
+
+<h2>Check yourself</h2>
+<div data-quiz="cb"></div>
+<script>
+window.QUIZZES={cb:[
+ {q:"What does <code>CB 1A</code> do?",options:["RL D","RR D","RRC C","RR E"],answer:1,why:"1A = 00 011 010: operation 3 is RR, register 2 is D."},
+ {q:"A = <code>80</code>, C is off. Which flags does <code>RL A</code> (<code>CB 17</code>) leave on?",options:["Only C","None","Z and C","Only Z"],answer:2,why:"The 1 falls into C and A becomes 00. The CB version sets Z, unlike RLA."},
+ {q:"How many cycles does <code>RR [HL]</code> take?",options:["8","12","20","16"],answer:3,why:"8 for the two bytes, plus a read and a write of memory."},
+ {q:"From Lesson 15: A = <code>0000 0001</code>, C = 1. What is A after <code>RRA</code>?",options:["<code>1000 0000</code>","<code>0000 0000</code>","<code>1000 0001</code>","<code>0000 0011</code>"],answer:0,why:"The 1 falls into C, and the old C (1) fills the top."}
+]};
+</script>
+
+<h2>Your task</h2>
+<div class="task">
+<h3>Extend <code>cpu.odin</code></h3>
+<ol>
+<li><strong>First</strong>, save the test file below as <code>code/tests/cb_test.odin</code>, next to your other tests. Run tests from the <code>code</code> folder with <code>odin test tests</code>.</li>
+<li><code>rlc(cpu: ^Cpu, v: u8) -&gt; u8</code>. Then <code>case 0xCB</code> in <code>step</code>, calling a new <code>step_cb(cpu: ^Cpu, op: u8) -&gt; int</code> that handles <code>00–07</code>. Run <code>cb_rlc_test</code>.</li>
+<li><code>rrc</code>, <code>rl</code> and <code>rr</code>, and their ranges. Run <code>cb_rrc_test</code>, <code>cb_rl_test</code>, <code>cb_rr_test</code> and <code>double_de_test</code>.</li>
+<li>Optional: make <code>rlca</code> and the other three call the new procs. All 78 tests should still pass.</li>
+</ol>
+<p class="sidenote">Hint: in <code>step_cb</code>, a <code>switch</code> on <code>op</code> with ranges like <code>case 0x00..=0x07</code> keeps it short, as in your <code>80–BF</code> cases.</p>
+</div>
+<pre><code>package tests
+import "core:testing"
+import gb ".."
+
+// Runs CB op on every register in turn, with v in that register and C set to c_in.
+// N and H start on, to check that they're cleared.
+check_cb :: proc(t: ^testing.T, base, v, c_in, want, want_f: u8) {
+	for reg in u8(0)..&lt;8 {
+		op := base + reg
+		prog := [?]u8{0xCB, op}
+		b := gb.Bus{rom = prog[:]}
+		cpu := gb.Cpu{bus = &amp;b}
+		gb.set_hl(&amp;cpu.r, 0xC000)
+		gb.set_r8(&amp;cpu, reg, v)
+		cpu.r.f = transmute(gb.Flags)u8(c_in &lt;&lt; 4 | 0x60)
+		cyc := gb.step(&amp;cpu)
+		got := gb.get_r8(&amp;cpu, reg)
+		f := transmute(u8)cpu.r.f
+		want_cyc := 16 if reg == 6 else 8
+		testing.expectf(t, got == want, "CB %02X, %08b C=%d: expected %08b, got %08b", op, v, c_in, want, got)
+		testing.expectf(t, f == want_f, "CB %02X, %08b C=%d: expected ZNHC=%04b, got %04b", op, v, c_in, want_f &gt;&gt; 4, f &gt;&gt; 4)
+		testing.expectf(t, cyc == want_cyc, "CB %02X: expected %d cycles, got %d", op, want_cyc, cyc)
+		testing.expectf(t, cpu.r.pc == 2, "CB %02X: expected PC=0002, got %04X", op, cpu.r.pc)
+	}
+}
+
+@(test)
+cb_rlc_test :: proc(t: ^testing.T) {
+	check_cb(t, 0x00, 0b1000_0001, 0, 0b0000_0011, 0x10) // C
+	check_cb(t, 0x00, 0b0000_0000, 1, 0b0000_0000, 0x80) // Z: unlike RLCA
+}
+
+@(test)
+cb_rrc_test :: proc(t: ^testing.T) {
+	check_cb(t, 0x08, 0b0000_0001, 0, 0b1000_0000, 0x10) // C
+	check_cb(t, 0x08, 0b0000_0010, 1, 0b0000_0001, 0x00) // the old C doesn't matter
+}
+
+@(test)
+cb_rl_test :: proc(t: ^testing.T) {
+	check_cb(t, 0x10, 0b1000_0000, 0, 0b0000_0000, 0x90) // Z and C
+	check_cb(t, 0x10, 0b0000_0001, 1, 0b0000_0011, 0x00) // the old C goes to bit 0
+}
+
+@(test)
+cb_rr_test :: proc(t: ^testing.T) {
+	check_cb(t, 0x18, 0b0000_0001, 0, 0b0000_0000, 0x90) // Z and C
+	check_cb(t, 0x18, 0b0000_0000, 1, 0b1000_0000, 0x00) // the old C goes to bit 7
+}
+
+@(test)
+double_de_test :: proc(t: ^testing.T) {
+	prog := [?]u8{
+		0x11, 0x81, 0x40, // LD DE, 4081
+		0xB7,             // OR A: clears C
+		0xCB, 0x13,       // RL E: E doubles, its top bit goes to C
+		0xCB, 0x12,       // RL D: D doubles, plus the bit from E
+	}
+	b: gb.Bus
+	cpu, cyc := run(&amp;b, prog[:], 4)
+	testing.expect_value(t, gb.get_de(&amp;cpu.r), 0x4081 * 2)
+	testing.expect_value(t, cpu.r.pc, 8)
+	testing.expect_value(t, cyc, 12 + 4 + 8 + 8)
+}</code></pre>
+<p><code>double_de_test</code> doubles a 16-bit number with two 8-bit rotations: the carry carries the top bit of E into D. At the end, <code>odin test .</code> should show 78 passing tests. That's 32 of the 256 CB instructions done.</p>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://gbdev.io/gb-opcodes/optables/">gbdev opcode table</a>. Open the <em>CB prefixed</em> tab and look at its first two rows: that's today. Then look at the rest, and notice how regular it is.</p>
+
+<div class="callout ask"><strong>Stuck or curious?</strong> Ask me anything, or say "check it" after any step. Next time: the rest of the <code>00–3F</code> block, with shifts and SWAP.</div>
+
+<nav class="course"><a href="0015-rotating-a.html">← Lesson 15: rotating A</a><a href="../reference/opcode-decoding.html">Decoding sheet</a><span>Lesson 17: shifts and SWAP →</span></nav>
+</main></body></html>
