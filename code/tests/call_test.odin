@@ -1,23 +1,24 @@
-package gb
+package tests
 import "core:testing"
+import gb ".."
 
 // Runs one instruction at 0150 with F and the stack already set.
 // The value on top of the stack is 0234.
 check_call :: proc(t: ^testing.T, code: []u8, f: u8, want_pc, want_sp: u16, want_cycles: int) -> (top: u16) {
 	rom: [0x200]u8
 	copy(rom[0x150:], code)
-	b := Bus{rom = rom[:]}
-	cpu := Cpu{bus = &b}
+	b := gb.Bus{rom = rom[:]}
+	cpu := gb.Cpu{bus = &b}
 	cpu.r.pc = 0x0150
 	cpu.r.sp = 0xDFF0
-	bus_write16(&b, 0xDFF0, 0x0234)
-	cpu.r.f = transmute(Flags)f
-	cyc := step(&cpu)
+	gb.bus_write16(&b, 0xDFF0, 0x0234)
+	cpu.r.f = transmute(gb.Flags)f
+	cyc := gb.step(&cpu)
 	testing.expectf(t, cpu.r.pc == want_pc, "opcode %02X, ZNHC=%04b: expected PC=%04X, got %04X", code[0], f >> 4, want_pc, cpu.r.pc)
 	testing.expectf(t, cpu.r.sp == want_sp, "opcode %02X, ZNHC=%04b: expected SP=%04X, got %04X", code[0], f >> 4, want_sp, cpu.r.sp)
 	testing.expectf(t, cyc == want_cycles, "opcode %02X, ZNHC=%04b: expected %d cycles, got %d", code[0], f >> 4, want_cycles, cyc)
 	testing.expect_value(t, transmute(u8)cpu.r.f, f)
-	return bus_read16(&b, cpu.r.sp)
+	return gb.bus_read16(&b, cpu.r.sp)
 }
 
 Call_Case :: struct { ret, call, f_yes, f_no: u8 }
@@ -62,7 +63,7 @@ recursive_countdown :: proc(t: ^testing.T) {
 		0xC4, 0x09, 0x00, // 000C:        CALL NZ, count
 		0xC9,             // 000F:        RET
 	}
-	b: Bus
+	b: gb.Bus
 	cpu, _ := run(&b, prog[:], 16)
 	testing.expect_value(t, cpu.r.b, 0)
 	testing.expect_value(t, cpu.r.c, 3)

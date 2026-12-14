@@ -1,17 +1,18 @@
-package gb
+package tests
 import "core:testing"
+import gb ".."
 
 Carry_Case :: struct { a, b, f_before, result, f_after: u8 }
 
 // Runs a single opcode with A, B and F already set.
 check_op :: proc(t: ^testing.T, op: u8, c: Carry_Case) {
 	prog := [?]u8{op}
-	b := Bus{rom = prog[:]}
-	cpu := Cpu{bus = &b}
+	b := gb.Bus{rom = prog[:]}
+	cpu := gb.Cpu{bus = &b}
 	cpu.r.a = c.a
 	cpu.r.b = c.b
-	cpu.r.f = transmute(Flags)c.f_before
-	cyc := step(&cpu)
+	cpu.r.f = transmute(gb.Flags)c.f_before
+	cyc := gb.step(&cpu)
 	f := transmute(u8)cpu.r.f
 	carry := (c.f_before >> 4) & 1
 	testing.expectf(t, cpu.r.a == c.result, "A=%02X B=%02X C=%d: expected A=%02X, got %02X", c.a, c.b, carry, c.result, cpu.r.a)
@@ -59,22 +60,22 @@ sbc_op :: proc(t: ^testing.T) {
 sixteen_bit_maths :: proc(t: ^testing.T) {
 	// DE = 12FF + 0101, low byte first
 	add := [?]u8{0x3E, 0xFF, 0x06, 0x01, 0x80, 0x5F, 0x3E, 0x12, 0x06, 0x01, 0x88, 0x57}
-	b1: Bus
+	b1: gb.Bus
 	cpu1, _ := run(&b1, add[:], 8)
-	testing.expect_value(t, get_de(&cpu1.r), 0x1400)
+	testing.expect_value(t, gb.get_de(&cpu1.r), 0x1400)
 
 	// DE = 1200 - 0001, low byte first
 	sub := [?]u8{0x3E, 0x00, 0x06, 0x01, 0x90, 0x5F, 0x3E, 0x12, 0x06, 0x00, 0x98, 0x57}
-	b2: Bus
+	b2: gb.Bus
 	cpu2, _ := run(&b2, sub[:], 8)
-	testing.expect_value(t, get_de(&cpu2.r), 0x11FF)
+	testing.expect_value(t, gb.get_de(&cpu2.r), 0x11FF)
 }
 
 @(test)
 whole_alu_block_is_covered :: proc(t: ^testing.T) {
 	prog: [64]u8
 	for &op, i in prog do op = u8(0x80 + i)
-	b: Bus
+	b: gb.Bus
 	cpu, cyc := run(&b, prog[:], 64)
 	testing.expect_value(t, cpu.r.pc, 64)
 	testing.expect_value(t, cyc, 56*4 + 8*8)

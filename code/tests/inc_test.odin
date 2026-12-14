@@ -1,15 +1,16 @@
-package gb
+package tests
 import "core:testing"
+import gb ".."
 
 // Runs one INC or DEC on register idx, with F already set.
 check_inc_dec :: proc(t: ^testing.T, op, idx, before, f, want, want_f: u8) {
 	prog := [?]u8{op}
-	b := Bus{rom = prog[:]}
-	cpu := Cpu{bus = &b}
-	set_r8(&cpu, idx, before)
-	cpu.r.f = transmute(Flags)f
-	cyc := step(&cpu)
-	got, got_f := get_r8(&cpu, idx), transmute(u8)cpu.r.f
+	b := gb.Bus{rom = prog[:]}
+	cpu := gb.Cpu{bus = &b}
+	gb.set_r8(&cpu, idx, before)
+	cpu.r.f = transmute(gb.Flags)f
+	cyc := gb.step(&cpu)
+	got, got_f := gb.get_r8(&cpu, idx), transmute(u8)cpu.r.f
 	testing.expectf(t, got == want, "opcode %02X on %02X: expected %02X, got %02X", op, before, want, got)
 	testing.expectf(t, got_f == want_f, "opcode %02X on %02X: expected ZNHC=%04b, got %04b", op, before, want_f >> 4, got_f >> 4)
 	testing.expectf(t, cyc == 4, "opcode %02X: expected 4 cycles, got %d", op, cyc)
@@ -49,10 +50,10 @@ inc_dec_memory :: proc(t: ^testing.T) {
 		0x34,             // INC [HL]
 		0x35,             // DEC [HL]
 	}
-	b: Bus
+	b: gb.Bus
 	cpu, cyc := run(&b, prog[:], 5)
-	testing.expect_value(t, bus_read(&b, 0xC000), 0x10)
-	testing.expect_value(t, get_hl(&cpu.r), 0xC000)
+	testing.expect_value(t, gb.bus_read(&b, 0xC000), 0x10)
+	testing.expect_value(t, gb.get_hl(&cpu.r), 0xC000)
 	testing.expect_value(t, cyc, 12 + 12 + 3*12)
 }
 
@@ -61,17 +62,17 @@ inc_dec_r16 :: proc(t: ^testing.T) {
 	for rr in u8(0)..<4 {
 		for dec in u8(0)..<2 {
 			prog := [?]u8{0x03 | rr << 4 | dec << 3}
-			b := Bus{rom = prog[:]}
-			cpu := Cpu{bus = &b}
+			b := gb.Bus{rom = prog[:]}
+			cpu := gb.Cpu{bus = &b}
 			before: u16 = 0x1300 if dec == 1 else 0x12FF
 			want: u16 = 0x12FF if dec == 1 else 0x1300
-			set_bc(&cpu.r, before if rr == 0 else 0x5555)
-			set_de(&cpu.r, before if rr == 1 else 0x5555)
-			set_hl(&cpu.r, before if rr == 2 else 0x5555)
+			gb.set_bc(&cpu.r, before if rr == 0 else 0x5555)
+			gb.set_de(&cpu.r, before if rr == 1 else 0x5555)
+			gb.set_hl(&cpu.r, before if rr == 2 else 0x5555)
 			cpu.r.sp = before if rr == 3 else 0x5555
-			cpu.r.f = transmute(Flags)u8(0x90)
-			cyc := step(&cpu)
-			got := [4]u16{get_bc(&cpu.r), get_de(&cpu.r), get_hl(&cpu.r), cpu.r.sp}
+			cpu.r.f = transmute(gb.Flags)u8(0x90)
+			cyc := gb.step(&cpu)
+			got := [4]u16{gb.get_bc(&cpu.r), gb.get_de(&cpu.r), gb.get_hl(&cpu.r), cpu.r.sp}
 			for v, i in got {
 				expected := want if i == int(rr) else 0x5555
 				testing.expectf(t, v == expected, "opcode %02X, pair %d: expected %04X, got %04X", prog[0], i, expected, v)
@@ -92,7 +93,7 @@ short_multiply_loop :: proc(t: ^testing.T) {
 		0x15,       // 0007: DEC D
 		0x20, 0xFC, // 0008: JR NZ, 0006
 	}
-	b: Bus
+	b: gb.Bus
 	cpu, _ := run(&b, prog[:], 3 + 6*3)
 	testing.expect_value(t, cpu.r.a, 42)
 	testing.expect_value(t, cpu.r.pc, 0x000A)
@@ -108,10 +109,10 @@ fill_memory_loop :: proc(t: ^testing.T) {
 		0x05,             // 0008: DEC B
 		0x20, 0xFA,       // 0009: JR NZ, 0005
 	}
-	b: Bus
+	b: gb.Bus
 	cpu, _ := run(&b, prog[:], 2 + 4*4)
-	for addr in u16(0xC0FE)..=0xC101 do testing.expect_value(t, bus_read(&b, addr), 0x42)
-	testing.expect_value(t, bus_read(&b, 0xC102), 0x00)
-	testing.expect_value(t, get_hl(&cpu.r), 0xC102)
+	for addr in u16(0xC0FE)..=0xC101 do testing.expect_value(t, gb.bus_read(&b, addr), 0x42)
+	testing.expect_value(t, gb.bus_read(&b, 0xC102), 0x00)
+	testing.expect_value(t, gb.get_hl(&cpu.r), 0xC102)
 	testing.expect_value(t, cpu.r.pc, 0x000B)
 }

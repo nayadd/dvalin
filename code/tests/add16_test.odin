@@ -1,19 +1,20 @@
-package gb
+package tests
 import "core:testing"
+import gb ".."
 
 // Runs one ADD HL, r16 with HL, the other pair and F already set.
 check_add16 :: proc(t: ^testing.T, op: u8, hl, v: u16, f_before: u8, want_hl: u16, want_f: u8) {
 	prog := [?]u8{op}
-	b := Bus{rom = prog[:]}
-	cpu := Cpu{bus = &b}
-	set_bc(&cpu.r, v)
-	set_de(&cpu.r, v)
+	b := gb.Bus{rom = prog[:]}
+	cpu := gb.Cpu{bus = &b}
+	gb.set_bc(&cpu.r, v)
+	gb.set_de(&cpu.r, v)
 	cpu.r.sp = v
-	set_hl(&cpu.r, hl)
-	cpu.r.f = transmute(Flags)f_before
-	cyc := step(&cpu)
+	gb.set_hl(&cpu.r, hl)
+	cpu.r.f = transmute(gb.Flags)f_before
+	cyc := gb.step(&cpu)
 	f := transmute(u8)cpu.r.f
-	got := get_hl(&cpu.r)
+	got := gb.get_hl(&cpu.r)
 	testing.expectf(t, got == want_hl, "opcode %02X, HL=%04X: expected HL=%04X, got %04X", op, hl, want_hl, got)
 	testing.expectf(t, f == want_f, "opcode %02X, HL=%04X: expected ZNHC=%04b, got %04b", op, hl, want_f >> 4, f >> 4)
 	testing.expectf(t, cyc == 8, "opcode %02X: expected 8 cycles, got %d", op, cyc)
@@ -39,10 +40,10 @@ multiply_by_adding :: proc(t: ^testing.T) {
 		0x20, 0xFC,       // 000A:       JR NZ, loop
 		0x76,             // 000C: HALT
 	}
-	b: Bus
+	b: gb.Bus
 	cpu, _ := run(&b, prog[:], 3 + 10*3 + 1)
 	testing.expect(t, cpu.halted)
-	testing.expect_value(t, get_hl(&cpu.r), 0x0123 * 10)
+	testing.expect_value(t, gb.get_hl(&cpu.r), 0x0123 * 10)
 }
 
 @(test)
@@ -52,11 +53,11 @@ sp_loads :: proc(t: ^testing.T) {
 		0xF9,             // LD SP, HL
 		0x08, 0x00, 0xC1, // LD [C100], SP
 	}
-	b: Bus
+	b: gb.Bus
 	cpu, cyc := run(&b, prog[:], 3)
 	testing.expect_value(t, cpu.r.sp, 0xDFF0)
-	testing.expect_value(t, bus_read(&b, 0xC100), 0xF0)
-	testing.expect_value(t, bus_read(&b, 0xC101), 0xDF)
+	testing.expect_value(t, gb.bus_read(&b, 0xC100), 0xF0)
+	testing.expect_value(t, gb.bus_read(&b, 0xC101), 0xDF)
 	testing.expect_value(t, cpu.r.pc, 7)
 	testing.expect_value(t, cyc, 12 + 8 + 20)
 }

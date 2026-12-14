@@ -1,14 +1,15 @@
-package gb
+package tests
 import "core:testing"
+import gb ".."
 
 // Runs one "op n8" with A = 3C, n8 = 0F and the carry flag on.
 check_n8 :: proc(t: ^testing.T, op, want_a, want_f: u8) {
 	prog := [?]u8{op, 0x0F}
-	b := Bus{rom = prog[:]}
-	cpu := Cpu{bus = &b}
+	b := gb.Bus{rom = prog[:]}
+	cpu := gb.Cpu{bus = &b}
 	cpu.r.a = 0x3C
-	cpu.r.f = transmute(Flags)u8(0x10)
-	cyc := step(&cpu)
+	cpu.r.f = transmute(gb.Flags)u8(0x10)
+	cyc := gb.step(&cpu)
 	f := transmute(u8)cpu.r.f
 	testing.expectf(t, cpu.r.a == want_a, "opcode %02X: expected A=%02X, got %02X", op, want_a, cpu.r.a)
 	testing.expectf(t, f == want_f, "opcode %02X: expected ZNHC=%04b, got %04b", op, want_f >> 4, f >> 4)
@@ -44,12 +45,12 @@ alphabet_loop :: proc(t: ^testing.T) {
 		0x20, 0xFA,       // 0009:       JR NZ, loop
 		0x76,             // 000B: HALT
 	}
-	b: Bus
+	b: gb.Bus
 	cpu, _ := run(&b, prog[:], 2 + 26*4 + 1)
 	testing.expect(t, cpu.halted)
-	testing.expect_value(t, get_hl(&cpu.r), 0xC01A)
+	testing.expect_value(t, gb.get_hl(&cpu.r), 0xC01A)
 	for i in 0..<26 {
-		testing.expect_value(t, bus_read(&b, u16(0xC000 + i)), u8('A' + i))
+		testing.expect_value(t, gb.bus_read(&b, u16(0xC000 + i)), u8('A' + i))
 	}
 }
 
@@ -59,11 +60,11 @@ jp_hl :: proc(t: ^testing.T) {
 	rom[0x000] = 0xE9 // JP HL
 	rom[0x200] = 0x50 // not an address: JP HL must not read this
 	rom[0x201] = 0x01
-	b := Bus{rom = rom[:]}
-	cpu := Cpu{bus = &b}
-	set_hl(&cpu.r, 0x0200)
-	cyc := step(&cpu)
+	b := gb.Bus{rom = rom[:]}
+	cpu := gb.Cpu{bus = &b}
+	gb.set_hl(&cpu.r, 0x0200)
+	cyc := gb.step(&cpu)
 	testing.expect_value(t, cpu.r.pc, 0x0200)
-	testing.expect_value(t, get_hl(&cpu.r), 0x0200)
+	testing.expect_value(t, gb.get_hl(&cpu.r), 0x0200)
 	testing.expect_value(t, cyc, 4)
 }

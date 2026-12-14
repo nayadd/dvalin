@@ -1,23 +1,24 @@
-package gb
+package tests
 import "core:testing"
+import gb ".."
 
 // Runs one E8 or F8 with SP and F already set.
 check_sp :: proc(t: ^testing.T, op: u8, sp: u16, e: u8, want: u16, want_f: u8) {
 	prog := [?]u8{op, e}
-	b := Bus{rom = prog[:]}
-	cpu := Cpu{bus = &b}
+	b := gb.Bus{rom = prog[:]}
+	cpu := gb.Cpu{bus = &b}
 	cpu.r.sp = sp
-	set_hl(&cpu.r, 0x1234)
-	cpu.r.f = transmute(Flags)u8(0xF0)
-	cyc := step(&cpu)
+	gb.set_hl(&cpu.r, 0x1234)
+	cpu.r.f = transmute(gb.Flags)u8(0xF0)
+	cyc := gb.step(&cpu)
 	f := transmute(u8)cpu.r.f
 	got, want_sp, want_hl, want_cyc := cpu.r.sp, want, u16(0x1234), 16
 	if op == 0xF8 {
-		got, want_sp, want_hl, want_cyc = get_hl(&cpu.r), sp, want, 12
+		got, want_sp, want_hl, want_cyc = gb.get_hl(&cpu.r), sp, want, 12
 	}
 	testing.expectf(t, got == want, "%02X %02X, SP=%04X: expected %04X, got %04X", op, e, sp, want, got)
 	testing.expectf(t, cpu.r.sp == want_sp, "%02X %02X: expected SP=%04X, got %04X", op, e, want_sp, cpu.r.sp)
-	testing.expectf(t, get_hl(&cpu.r) == want_hl, "%02X %02X: expected HL=%04X, got %04X", op, e, want_hl, get_hl(&cpu.r))
+	testing.expectf(t, gb.get_hl(&cpu.r) == want_hl, "%02X %02X: expected HL=%04X, got %04X", op, e, want_hl, gb.get_hl(&cpu.r))
 	testing.expectf(t, f == want_f, "%02X %02X, SP=%04X: expected ZNHC=%04b, got %04b", op, e, sp, want_f >> 4, f >> 4)
 	testing.expectf(t, cyc == want_cyc, "%02X: expected %d cycles, got %d", op, want_cyc, cyc)
 	testing.expectf(t, cpu.r.pc == 2, "%02X: expected PC=0002, got %04X", op, cpu.r.pc)
@@ -44,10 +45,10 @@ stack_frame :: proc(t: ^testing.T) {
 		0x36, 0x42,       // LD [HL], 42
 		0xE8, 0x04,       // ADD SP, 4
 	}
-	b: Bus
+	b: gb.Bus
 	cpu, cyc := run(&b, prog[:], 5)
-	testing.expect_value(t, get_hl(&cpu.r), 0xDFFE)
-	testing.expect_value(t, bus_read(&b, 0xDFFE), 0x42)
+	testing.expect_value(t, gb.get_hl(&cpu.r), 0xDFFE)
+	testing.expect_value(t, gb.bus_read(&b, 0xDFFE), 0x42)
 	testing.expect_value(t, cpu.r.sp, 0xE000)
 	testing.expect_value(t, cyc, 12 + 16 + 12 + 12 + 16)
 }
@@ -55,11 +56,11 @@ stack_frame :: proc(t: ^testing.T) {
 // Runs one opcode with A and F already set.
 check_flag_op :: proc(t: ^testing.T, op, a, f, want_a, want_f: u8) {
 	prog := [?]u8{op}
-	b := Bus{rom = prog[:]}
-	cpu := Cpu{bus = &b}
+	b := gb.Bus{rom = prog[:]}
+	cpu := gb.Cpu{bus = &b}
 	cpu.r.a = a
-	cpu.r.f = transmute(Flags)f
-	cyc := step(&cpu)
+	cpu.r.f = transmute(gb.Flags)f
+	cyc := gb.step(&cpu)
 	got_f := transmute(u8)cpu.r.f
 	testing.expectf(t, cpu.r.a == want_a, "%02X, A=%02X: expected A=%02X, got %02X", op, a, want_a, cpu.r.a)
 	testing.expectf(t, got_f == want_f, "%02X, ZNHC=%04b: expected ZNHC=%04b, got %04b", op, f >> 4, want_f >> 4, got_f >> 4)

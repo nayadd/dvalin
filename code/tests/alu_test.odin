@@ -1,12 +1,13 @@
-package gb
+package tests
 import "core:testing"
+import gb ".."
 
 Alu_Case :: struct { a, v, result, f: u8 }
 
 // Runs: LD A,a   LD B,v   op
 check_alu :: proc(t: ^testing.T, op: u8, c: Alu_Case) {
 	prog := [?]u8{0x3E, c.a, 0x06, c.v, op}
-	b: Bus
+	b: gb.Bus
 	cpu, cyc := run(&b, prog[:], 3)
 	f := transmute(u8)cpu.r.f
 	testing.expectf(t, cpu.r.a == c.result, "A=%02X B=%02X: expected A=%02X, got %02X", c.a, c.v, c.result, cpu.r.a)
@@ -45,7 +46,7 @@ sub_sets_flags :: proc(t: ^testing.T) {
 add_clears_old_flags :: proc(t: ^testing.T) {
 	// LD A,FF   LD B,1   ADD A,B (sets Z H C)   ADD A,B (sets none)
 	prog := [?]u8{0x3E, 0xFF, 0x06, 0x01, 0x80, 0x80}
-	b: Bus
+	b: gb.Bus
 	cpu, _ := run(&b, prog[:], 4)
 	testing.expect_value(t, cpu.r.a, 1)
 	testing.expect_value(t, transmute(u8)cpu.r.f, 0x00)
@@ -55,7 +56,7 @@ add_clears_old_flags :: proc(t: ^testing.T) {
 alu_reads_memory :: proc(t: ^testing.T) {
 	// LD HL,C000   LD [HL],5   LD A,7   ADD A,[HL]   SUB A,[HL]   CP A,[HL]
 	prog := [?]u8{0x21, 0x00, 0xC0, 0x36, 0x05, 0x3E, 0x07, 0x86, 0x96, 0xBE}
-	b: Bus
+	b: gb.Bus
 	cpu, cyc := run(&b, prog[:], 6)
 	testing.expect_value(t, cpu.r.a, 7)
 	testing.expect_value(t, transmute(u8)cpu.r.f, 0x40)
@@ -66,7 +67,7 @@ alu_reads_memory :: proc(t: ^testing.T) {
 loads_keep_flags :: proc(t: ^testing.T) {
 	// LD A,FF   LD B,1   ADD A,B (sets Z H C)   LD C,B   LD D,9
 	prog := [?]u8{0x3E, 0xFF, 0x06, 0x01, 0x80, 0x48, 0x16, 0x09}
-	b: Bus
+	b: gb.Bus
 	cpu, _ := run(&b, prog[:], 5)
 	testing.expect_value(t, transmute(u8)cpu.r.f, 0xB0)
 }

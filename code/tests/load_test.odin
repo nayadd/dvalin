@@ -1,5 +1,6 @@
-package gb
+package tests
 import "core:testing"
+import gb ".."
 
 @(test)
 ld_all_r16_n16 :: proc(t: ^testing.T) {
@@ -9,11 +10,11 @@ ld_all_r16_n16 :: proc(t: ^testing.T) {
 		0x21, 0xBC, 0x9A, // LD HL, 9ABC
 		0x31, 0xFE, 0xFF, // LD SP, FFFE
 	}
-	b: Bus
+	b: gb.Bus
 	cpu, cyc := run(&b, prog[:], 4)
-	testing.expect_value(t, get_bc(&cpu.r), 0x1234)
-	testing.expect_value(t, get_de(&cpu.r), 0x5678)
-	testing.expect_value(t, get_hl(&cpu.r), 0x9ABC)
+	testing.expect_value(t, gb.get_bc(&cpu.r), 0x1234)
+	testing.expect_value(t, gb.get_de(&cpu.r), 0x5678)
+	testing.expect_value(t, gb.get_hl(&cpu.r), 0x9ABC)
 	testing.expect_value(t, cpu.r.sp, 0xFFFE)
 	testing.expect_value(t, cyc, 4*12)
 }
@@ -29,16 +30,16 @@ MEM_CASES :: [4]Mem_Case{
 }
 
 // Runs one load with the pairs set as above. SP is a decoy: no load here uses it.
-run_load :: proc(b: ^Bus, prog: []u8, a: u8) -> (cpu: Cpu, cycles: int) {
+run_load :: proc(b: ^gb.Bus, prog: []u8, a: u8) -> (cpu: gb.Cpu, cycles: int) {
 	b.rom = prog
 	cpu.bus = b
 	cpu.r.a = a
-	set_bc(&cpu.r, 0xC010)
-	set_de(&cpu.r, 0xC020)
-	set_hl(&cpu.r, 0xC0FF)
+	gb.set_bc(&cpu.r, 0xC010)
+	gb.set_de(&cpu.r, 0xC020)
+	gb.set_hl(&cpu.r, 0xC0FF)
 	cpu.r.sp = 0xC030
-	cpu.r.f = transmute(Flags)u8(0xF0)
-	cycles = step(&cpu)
+	cpu.r.f = transmute(gb.Flags)u8(0xF0)
+	cycles = gb.step(&cpu)
 	return
 }
 
@@ -46,9 +47,9 @@ run_load :: proc(b: ^Bus, prog: []u8, a: u8) -> (cpu: Cpu, cycles: int) {
 ld_mem_a :: proc(t: ^testing.T) {
 	for c in MEM_CASES {
 		prog := [?]u8{c.store}
-		b: Bus
+		b: gb.Bus
 		cpu, cyc := run_load(&b, prog[:], 0x42)
-		got, hl := bus_read(&b, c.addr), get_hl(&cpu.r)
+		got, hl := gb.bus_read(&b, c.addr), gb.get_hl(&cpu.r)
 		testing.expectf(t, got == 0x42, "opcode %02X: expected 42 at %04X, got %02X", c.store, c.addr, got)
 		testing.expectf(t, hl == c.hl_after, "opcode %02X: expected HL=%04X, got %04X", c.store, c.hl_after, hl)
 		testing.expectf(t, transmute(u8)cpu.r.f == 0xF0, "opcode %02X changed the flags", c.store)
@@ -60,10 +61,10 @@ ld_mem_a :: proc(t: ^testing.T) {
 ld_a_mem :: proc(t: ^testing.T) {
 	for c in MEM_CASES {
 		prog := [?]u8{c.load}
-		b: Bus
-		bus_write(&b, c.addr, 0x42)
+		b: gb.Bus
+		gb.bus_write(&b, c.addr, 0x42)
 		cpu, cyc := run_load(&b, prog[:], 0x00)
-		hl := get_hl(&cpu.r)
+		hl := gb.get_hl(&cpu.r)
 		testing.expectf(t, cpu.r.a == 0x42, "opcode %02X: expected A=42, got %02X", c.load, cpu.r.a)
 		testing.expectf(t, hl == c.hl_after, "opcode %02X: expected HL=%04X, got %04X", c.load, c.hl_after, hl)
 		testing.expectf(t, transmute(u8)cpu.r.f == 0xF0, "opcode %02X changed the flags", c.load)
@@ -79,9 +80,9 @@ ld_a16 :: proc(t: ^testing.T) {
 		0x3E, 0x00,       // LD A, 0
 		0xFA, 0x23, 0xC1, // LD A, [C123]
 	}
-	b: Bus
+	b: gb.Bus
 	cpu, cyc := run(&b, prog[:], 4)
-	testing.expect_value(t, bus_read(&b, 0xC123), 0x42)
+	testing.expect_value(t, gb.bus_read(&b, 0xC123), 0x42)
 	testing.expect_value(t, cpu.r.a, 0x42)
 	testing.expect_value(t, cpu.r.pc, 10)
 	testing.expect_value(t, cyc, 8 + 16 + 8 + 16)
@@ -99,10 +100,10 @@ ldh :: proc(t: ^testing.T) {
 		0x47,       // LD B, A
 		0xF2,       // LDH A, [C]
 	}
-	b: Bus
+	b: gb.Bus
 	cpu, cyc := run(&b, prog[:], 8)
-	testing.expect_value(t, bus_read(&b, 0xFF85), 0x42)
-	testing.expect_value(t, bus_read(&b, 0xFF90), 0x99)
+	testing.expect_value(t, gb.bus_read(&b, 0xFF85), 0x42)
+	testing.expect_value(t, gb.bus_read(&b, 0xFF90), 0x99)
 	testing.expect_value(t, cpu.r.b, 0x42)
 	testing.expect_value(t, cpu.r.a, 0x99)
 	testing.expect_value(t, cyc, 8 + 12 + 8 + 8 + 8 + 12 + 4 + 8)
@@ -122,10 +123,10 @@ copy_loop :: proc(t: ^testing.T) {
 		0x76, 0x00,       // 000E: HALT, then one spare byte
 		0xDE, 0xAD, 0xBE, 0xEF, // 0010: the data to copy
 	}
-	b: Bus
+	b: gb.Bus
 	cpu, _ := run(&b, prog[:], 3 + 4*5)
-	for i in u16(0)..<4 do testing.expect_value(t, bus_read(&b, 0xC000 + i), prog[0x10 + i])
-	testing.expect_value(t, get_hl(&cpu.r), 0x0014)
-	testing.expect_value(t, get_de(&cpu.r), 0xC004)
+	for i in u16(0)..<4 do testing.expect_value(t, gb.bus_read(&b, 0xC000 + i), prog[0x10 + i])
+	testing.expect_value(t, gb.get_hl(&cpu.r), 0x0014)
+	testing.expect_value(t, gb.get_de(&cpu.r), 0xC004)
 	testing.expect_value(t, cpu.r.pc, 0x000E)
 }

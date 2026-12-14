@@ -1,14 +1,15 @@
-package gb
+package tests
 import "core:testing"
+import gb ".."
 
 // Runs one rotate with A and F already set.
 check_rot :: proc(t: ^testing.T, op, a, f, want_a, want_f: u8) {
 	prog := [?]u8{op}
-	b := Bus{rom = prog[:]}
-	cpu := Cpu{bus = &b}
+	b := gb.Bus{rom = prog[:]}
+	cpu := gb.Cpu{bus = &b}
 	cpu.r.a = a
-	cpu.r.f = transmute(Flags)f
-	cyc := step(&cpu)
+	cpu.r.f = transmute(gb.Flags)f
+	cyc := gb.step(&cpu)
 	got_f := transmute(u8)cpu.r.f
 	testing.expectf(t, cpu.r.a == want_a, "%02X, A=%08b C=%d: expected A=%08b, got %08b", op, a, f >> 4 & 1, want_a, cpu.r.a)
 	testing.expectf(t, got_f == want_f, "%02X, A=%08b C=%d: expected ZNHC=%04b, got %04b", op, a, f >> 4 & 1, want_f >> 4, got_f >> 4)
@@ -55,7 +56,7 @@ count_bits :: proc(t: ^testing.T) {
 		0x20, 0xF9,       // 000B:       JR NZ, loop
 		0x76,             // 000D: HALT
 	}
-	b: Bus
+	b: gb.Bus
 	cpu, _ := run(&b, prog[:], 3 + 8*4 + 5 + 1)
 	testing.expect(t, cpu.halted)
 	testing.expect_value(t, cpu.r.c, 5)

@@ -1,5 +1,6 @@
-package gb
+package tests
 import "core:testing"
+import gb ".."
 
 @(test)
 push_writes_memory :: proc(t: ^testing.T) {
@@ -8,12 +9,12 @@ push_writes_memory :: proc(t: ^testing.T) {
 		0x01, 0x34, 0x12, // LD BC, 1234
 		0xC5,             // PUSH BC
 	}
-	b: Bus
+	b: gb.Bus
 	cpu, cyc := run(&b, prog[:], 3)
 	testing.expect_value(t, cpu.r.sp, 0xDFFE)
-	testing.expect_value(t, bus_read(&b, 0xDFFF), 0x12)
-	testing.expect_value(t, bus_read(&b, 0xDFFE), 0x34)
-	testing.expect_value(t, get_bc(&cpu.r), 0x1234)
+	testing.expect_value(t, gb.bus_read(&b, 0xDFFF), 0x12)
+	testing.expect_value(t, gb.bus_read(&b, 0xDFFE), 0x34)
+	testing.expect_value(t, gb.get_bc(&cpu.r), 0x1234)
 	testing.expect_value(t, cyc, 12 + 12 + 16)
 }
 
@@ -28,10 +29,10 @@ push_pop_swaps :: proc(t: ^testing.T) {
 		0xC1,             // POP BC
 		0xD1,             // POP DE
 	}
-	b: Bus
+	b: gb.Bus
 	cpu, cyc := run(&b, prog[:], 7)
-	testing.expect_value(t, get_bc(&cpu.r), 0x2222)
-	testing.expect_value(t, get_de(&cpu.r), 0x1111)
+	testing.expect_value(t, gb.get_bc(&cpu.r), 0x2222)
+	testing.expect_value(t, gb.get_de(&cpu.r), 0x1111)
 	testing.expect_value(t, cpu.r.sp, 0xE000)
 	testing.expect_value(t, cyc, 3*12 + 2*16 + 2*12)
 }
@@ -46,10 +47,10 @@ push_pop_hl_and_af :: proc(t: ^testing.T) {
 		0xF5,             // PUSH AF
 		0xE1,             // POP HL
 	}
-	b: Bus
+	b: gb.Bus
 	cpu, cyc := run(&b, prog[:], 6)
-	testing.expect_value(t, get_af(&cpu.r), 0x12F0)
-	testing.expect_value(t, get_hl(&cpu.r), 0x12F0)
+	testing.expect_value(t, gb.get_af(&cpu.r), 0x12F0)
+	testing.expect_value(t, gb.get_hl(&cpu.r), 0x12F0)
 	testing.expect_value(t, cpu.r.sp, 0xE000)
 	testing.expect_value(t, cyc, 2*12 + 2*16 + 2*12)
 }
@@ -66,18 +67,18 @@ CALL_PROGRAM :: [?]u8{
 @(test)
 call_saves_return_address :: proc(t: ^testing.T) {
 	prog := CALL_PROGRAM
-	b: Bus
+	b: gb.Bus
 	cpu, cyc := run(&b, prog[:], 2)
 	testing.expect_value(t, cpu.r.pc, 0x0008)
 	testing.expect_value(t, cpu.r.sp, 0xDFFE)
-	testing.expect_value(t, bus_read16(&b, 0xDFFE), 0x0006)
+	testing.expect_value(t, gb.bus_read16(&b, 0xDFFE), 0x0006)
 	testing.expect_value(t, cyc, 12 + 24)
 }
 
 @(test)
 call_and_return :: proc(t: ^testing.T) {
 	prog := CALL_PROGRAM
-	b: Bus
+	b: gb.Bus
 	cpu, cyc := run(&b, prog[:], 5)
 	testing.expect_value(t, cpu.r.a, 0x42)
 	testing.expect_value(t, cpu.r.pc, 0x0007)
@@ -98,7 +99,7 @@ nested_calls :: proc(t: ^testing.T) {
 		0x0E, 0x05,       // 000D: clear: LD C, 5
 		0xC9,             // 000F:        RET
 	}
-	b: Bus
+	b: gb.Bus
 	cpu, _ := run(&b, prog[:], 8)
 	testing.expect_value(t, cpu.r.b, 2)
 	testing.expect_value(t, cpu.r.c, 5)

@@ -1,27 +1,28 @@
-package gb
+package tests
 import "core:testing"
+import gb ".."
 
 @(test)
 jr_forward_and_back :: proc(t: ^testing.T) {
 	forward := [?]u8{0x18, 0x05}
-	b1: Bus
+	b1: gb.Bus
 	cpu1, cyc1 := run(&b1, forward[:], 1)
 	testing.expect_value(t, cpu1.r.pc, 7)
 	testing.expect_value(t, cyc1, 12)
 
 	// NOP   NOP   NOP   JR -5
 	back := [?]u8{0x00, 0x00, 0x00, 0x18, 0xFB}
-	b2: Bus
+	b2: gb.Bus
 	cpu2, _ := run(&b2, back[:], 4)
 	testing.expect_value(t, cpu2.r.pc, 0)
 }
 
 // Runs a single jump with F already set.
 check_jump :: proc(t: ^testing.T, prog: []u8, f: u8, want_pc: u16, want_cycles: int) {
-	b := Bus{rom = prog}
-	cpu := Cpu{bus = &b}
-	cpu.r.f = transmute(Flags)f
-	cyc := step(&cpu)
+	b := gb.Bus{rom = prog}
+	cpu := gb.Cpu{bus = &b}
+	cpu.r.f = transmute(gb.Flags)f
+	cyc := gb.step(&cpu)
 	testing.expectf(t, cpu.r.pc == want_pc, "opcode %02X, ZNHC=%04b: expected PC=%04X, got %04X", prog[0], f >> 4, want_pc, cpu.r.pc)
 	testing.expectf(t, cyc == want_cycles, "opcode %02X, ZNHC=%04b: expected %d cycles, got %d", prog[0], f >> 4, want_cycles, cyc)
 	testing.expect_value(t, transmute(u8)cpu.r.f, f)
@@ -62,7 +63,7 @@ countdown_loop :: proc(t: ^testing.T) {
 		0x90,       // 0004: SUB A, B
 		0x20, 0xFD, // 0005: JR NZ, 0004
 	}
-	b: Bus
+	b: gb.Bus
 	cpu, cyc := run(&b, prog[:], 2 + 5*2)
 	testing.expect_value(t, cpu.r.a, 0)
 	testing.expect_value(t, cpu.r.pc, 7)
@@ -85,7 +86,7 @@ multiply_loop :: proc(t: ^testing.T) {
 		0x57,       // 000D: LD D, A
 		0x20, 0xF8, // 000E: JR NZ, 0008
 	}
-	b: Bus
+	b: gb.Bus
 	cpu, _ := run(&b, prog[:], 4 + 6*7)
 	testing.expect_value(t, cpu.r.c, 42)
 	testing.expect_value(t, cpu.r.d, 0)
