@@ -33,6 +33,7 @@
 <tr><td>LDH</td><td>"Load high": moves A to or from <code>FF00–FFFF</code>, where the hardware registers and HRAM are.</td></tr>
 <tr><td>PUSH · POP</td><td>PUSH moves SP down by 2 and writes a 16-bit value there. POP reads it back and moves SP up by 2.</td></tr>
 <tr><td>Return address</td><td>The address of the instruction after a CALL. CALL pushes it, and RET pops it into PC.</td></tr>
+<tr><td>Rotate</td><td>Move every bit one place left or right. The bit that falls off goes into C and, in RLCA and RRCA, wraps to the other end. In RLA and RRA, the old C fills the empty end.</td></tr>
 <tr><td>RST</td><td>"Restart": a one-byte CALL to one of eight fixed addresses, <code>00</code> to <code>38</code>.</td></tr>
 </table>
 <p class="sidenote">Grows with every lesson.</p>

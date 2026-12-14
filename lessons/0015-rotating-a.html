@@ -1,0 +1,126 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Lesson 15 · Rotating A</title>
+<link rel="stylesheet" href="../assets/style.css"><script src="../assets/quiz.js"></script><script src="../assets/rotate-drill.js"></script></head><body><main>
+<div class="kicker">Lesson 15 · Milestone: Tetris</div>
+<h1>Round and round</h1>
+<p class="lede">Four instructions that move the bits of A one place left or right. Four opcodes, about 15 minutes, and the start of the <code>CB</code> opcodes.</p>
+
+<h2>Rotating, with the carry watching</h2>
+<p>You did the first one before the lesson. Every bit moves one place left, and the top bit wraps around to the bottom. That bit also goes into C:</p>
+<pre><code>RLCA    A: 1000 0001  →  0000 0011    C = 1 (the bit that wrapped round)</code></pre>
+<p>There are four versions. They differ in two ways: the direction, and what fills the empty end.</p>
+<table>
+<tr><th>Opcode</th><th>Instruction</th><th>Direction</th><th>The empty end gets</th><th>C gets</th></tr>
+<tr><td><code>07</code></td><td>RLCA</td><td>left</td><td>the old bit 7</td><td>the old bit 7</td></tr>
+<tr><td><code>0F</code></td><td>RRCA</td><td>right</td><td>the old bit 0</td><td>the old bit 0</td></tr>
+<tr><td><code>17</code></td><td>RLA</td><td>left</td><td>the <strong>old C</strong></td><td>the old bit 7</td></tr>
+<tr><td><code>1F</code></td><td>RRA</td><td>right</td><td>the <strong>old C</strong></td><td>the old bit 0</td></tr>
+</table>
+<p>One way to remember them: in <code>RLA</code> and <code>RRA</code>, C acts as a ninth bit, so the rotation goes <em>through</em> the carry. In the two with a C in the name, it doesn't. The names are the wrong way round from what you'd guess, and everyone mixes them up.</p>
+<p>All four take 4 cycles, and set the flags in the same way: C as in the table, and <strong>Z, N and H all cleared</strong>, even if A becomes zero.</p>
+<p class="sidenote">Flags and cycles are from the <a href="https://gbdev.io/gb-opcodes/optables/">opcode table</a> and the RGBDS manual.</p>
+
+<h2>In code</h2>
+<p>In Ruby you'd need <code>&amp; 0xFF</code> to drop the bit that falls off. Odin's <code>u8</code> drops it for you:</p>
+<pre><code>a := u8(0b1000_0001)
+a &lt;&lt; 1      // 0000 0010: the top bit is gone
+a &gt;&gt; 7      // 0000 0001: only the top bit is left, now at the bottom</code></pre>
+<p>Combine those with <code>|</code>, and you have <code>RLCA</code>. The other three are small changes. For the two that go through the carry, you need the old C as a <code>u8</code> 0 or 1: <code>u8(cpu.r.f.c)</code> does that, as a <code>bool</code> converts to 0 or 1. Save it before you change the flag.</p>
+
+<h2>Try it</h2>
+<p>Work them out on paper, then type A in binary. Aim for four right in a row, with at least one of each kind.</p>
+<div class="task" data-rotate-drill></div>
+
+<h2>Check yourself</h2>
+<div data-quiz="rot"></div>
+<script>
+window.QUIZZES={rot:[
+ {q:"A = <code>0000 0001</code>, C = 0. What is A after <code>RRA</code>?",options:["<code>1000 0000</code>","<code>0000 0010</code>","<code>0000 0000</code>","<code>0000 0001</code>"],answer:2,why:"The 1 falls into C, and the empty top bit gets the old C, which was 0."},
+ {q:"A = <code>0000 0000</code>, Z is on. Which flags are on after <code>RLCA</code>?",options:["Only Z","None","Z and C","Only C"],answer:1,why:"These four always clear Z, even when A is zero. C gets bit 7, which was 0."},
+ {q:"Which one moves the old carry into bit 0 of A?",options:["RLA","RRCA","RLCA","RRA"],answer:0,why:"It rotates left through the carry, so the old C fills the empty bottom bit."},
+ {q:"From Lesson 14: SP = <code>DFFE</code>. Which flags does <code>ADD SP, FE</code> set?",options:["Only H","Only C","Both H and C","None"],answer:2,why:"E + E goes past F, and FE + FE goes past FF, even though it's subtracting 2."}
+]};
+</script>
+
+<h2>Your task</h2>
+<div class="task">
+<h3>Extend <code>cpu.odin</code></h3>
+<ol>
+<li><strong>First</strong>, save the test file below as <code>code/rotate_test.odin</code>, next to <code>cpu.odin</code>.</li>
+<li><code>07</code>: RLCA. Run <code>rlca_test</code>.</li>
+<li><code>0F</code>, <code>17</code> and <code>1F</code>. Run <code>rrca_test</code>, <code>rla_test</code> and <code>rra_test</code>.</li>
+<li>Run <code>count_bits</code>: a program that counts the 1 bits in a byte, one rotation at a time.</li>
+</ol>
+<p class="sidenote">Hint: work out the new C from the old A before you change A, and save the old C before you change C.</p>
+</div>
+<pre><code>package gb
+import "core:testing"
+
+// Runs one rotate with A and F already set.
+check_rot :: proc(t: ^testing.T, op, a, f, want_a, want_f: u8) {
+	prog := [?]u8{op}
+	b := Bus{rom = prog[:]}
+	cpu := Cpu{bus = &amp;b}
+	cpu.r.a = a
+	cpu.r.f = transmute(Flags)f
+	cyc := step(&amp;cpu)
+	got_f := transmute(u8)cpu.r.f
+	testing.expectf(t, cpu.r.a == want_a, "%02X, A=%08b C=%d: expected A=%08b, got %08b", op, a, f &gt;&gt; 4 &amp; 1, want_a, cpu.r.a)
+	testing.expectf(t, got_f == want_f, "%02X, A=%08b C=%d: expected ZNHC=%04b, got %04b", op, a, f &gt;&gt; 4 &amp; 1, want_f &gt;&gt; 4, got_f &gt;&gt; 4)
+	testing.expectf(t, cyc == 4, "%02X: expected 4 cycles, got %d", op, cyc)
+}
+
+@(test)
+rlca_test :: proc(t: ^testing.T) {
+	check_rot(t, 0x07, 0b1000_0001, 0xE0, 0b0000_0011, 0x10) // C, and Z N H cleared
+	check_rot(t, 0x07, 0b0100_0010, 0x10, 0b1000_0100, 0x00) // the old C doesn't matter
+	check_rot(t, 0x07, 0b0000_0000, 0x80, 0b0000_0000, 0x00) // Z cleared, even though A is 0
+}
+
+@(test)
+rrca_test :: proc(t: ^testing.T) {
+	check_rot(t, 0x0F, 0b0000_0001, 0x00, 0b1000_0000, 0x10) // C
+	check_rot(t, 0x0F, 0b0000_0010, 0x10, 0b0000_0001, 0x00) // the old C doesn't matter
+}
+
+@(test)
+rla_test :: proc(t: ^testing.T) {
+	check_rot(t, 0x17, 0b1000_0000, 0x00, 0b0000_0000, 0x10) // bit 7 to C, old C (0) to bit 0
+	check_rot(t, 0x17, 0b0000_0001, 0x10, 0b0000_0011, 0x00) // old C (1) to bit 0
+	check_rot(t, 0x17, 0b1000_0001, 0x10, 0b0000_0011, 0x10) // both at once
+}
+
+@(test)
+rra_test :: proc(t: ^testing.T) {
+	check_rot(t, 0x1F, 0b0000_0001, 0x00, 0b0000_0000, 0x10) // bit 0 to C, old C (0) to bit 7
+	check_rot(t, 0x1F, 0b0000_0000, 0x10, 0b1000_0000, 0x00) // old C (1) to bit 7
+	check_rot(t, 0x1F, 0b1000_0001, 0x10, 0b1100_0000, 0x10) // both at once
+}
+
+@(test)
+count_bits :: proc(t: ^testing.T) {
+	prog := [?]u8{
+		0x3E, 0xB5,       // 0000: LD A, B5     (1011 0101: five 1s)
+		0x06, 0x08,       // 0002: LD B, 8
+		0x0E, 0x00,       // 0004: LD C, 0
+		0x07,             // 0006: loop: RLCA
+		0x30, 0x01,       // 0007:       JR NC, skip
+		0x0C,             // 0009:       INC C
+		0x05,             // 000A: skip: DEC B
+		0x20, 0xF9,       // 000B:       JR NZ, loop
+		0x76,             // 000D: HALT
+	}
+	b: Bus
+	cpu, _ := run(&amp;b, prog[:], 3 + 8*4 + 5 + 1)
+	testing.expect(t, cpu.halted)
+	testing.expect_value(t, cpu.r.c, 5)
+	testing.expect_value(t, cpu.r.a, 0xB5) // eight rotations: back where it started
+}</code></pre>
+<p>At the end, <code>odin test .</code> should show 73 passing tests, and your CPU will handle 239 opcodes.</p>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://rgbds.gbdev.io/docs/gbz80.7">RGBDS: CPU instruction reference</a>. Read the entries for <code>RLA</code> and <code>RLCA</code>. Each has a small diagram showing where every bit goes.</p>
+
+<div class="callout ask"><strong>Stuck or curious?</strong> Ask me anything, or say "check it" after any step. Next time: the <code>CB</code> prefix, where these four rotations, and more, work on every register.</div>
+
+<nav class="course"><a href="0014-sp-plus-offset.html">← Lesson 14: SP plus an offset</a><a href="../reference/flags.html">Flags sheet</a><span>Lesson 16: the CB prefix →</span></nav>
+</main></body></html>

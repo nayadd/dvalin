@@ -18,6 +18,7 @@
 <tr><td>ADD SP, e8 · LD HL, SP+e8</td><td>0</td><td>0</td><td>low digit of SP + low digit of e8 is more than F</td><td>low byte of SP + e8 (unsigned) is more than FF</td></tr>
 <tr><td>CPL</td><td>unchanged</td><td>1</td><td>1</td><td>unchanged</td></tr>
 <tr><td>SCF · CCF</td><td>unchanged</td><td>0</td><td>0</td><td>SCF: 1 · CCF: flipped</td></tr>
+<tr><td>RLCA · RRCA · RLA · RRA</td><td>0</td><td>0</td><td>0</td><td>the bit that falls off</td></tr>
 <tr><td>POP AF</td><td colspan="4">Loaded from the stack</td></tr>
 <tr><td>LD (8-bit), LD r16, n16, LD SP, HL, LD [a16], SP, LDH, PUSH, POP (except AF), JP, JR, CALL, RET, RST, NOP, HALT</td><td colspan="4">Unchanged</td></tr>
 </table>

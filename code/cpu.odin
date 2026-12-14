@@ -274,7 +274,7 @@ step :: proc(cpu: ^Cpu) -> int{
                             return 16
         case 0xF8:          set_hl(&cpu.r, sp_plus_e8(cpu))
                             return 12
-                            
+
         case 0x2F:          cpu.r.a = ~cpu.r.a
                             cpu.r.f.n = true
                             cpu.r.f.h = true
@@ -288,14 +288,18 @@ step :: proc(cpu: ^Cpu) -> int{
                             cpu.r.f.c = !cpu.r.f.c
                             return 4
 
+        case 0x07:          rlca(cpu)
+                            return 4
+        case 0x0F:          rrca(cpu)
+                            return 4
+        case 0x17:          rla(cpu)
+                            return 4
+        case 0x1F:          rra(cpu)
+                            return 4
+
         case:               fmt.panicf("unimplemented opcode %02X at %04X", op_code, pc)
     }
 }
-
-// Opcode	Does	Flags
-// 2F CPL	a = ~a	N = 1, H = 1
-// 37 SCF		    N = 0, H = 0, C = 1
-// 3F CCF		    N = 0, H = 0, C = !c
 
 get_r8 :: proc(cpu: ^Cpu, idx: u8) -> u8{
     switch idx{
@@ -492,3 +496,54 @@ sp_plus_e8 :: proc(cpu: ^Cpu) -> u16{
     cpu.r.f.z = false
     return cpu.r.sp + offset    
 }
+
+
+rlca :: proc(cpu: ^Cpu){
+    a := cpu.r.a
+    bit7:= a >> 7
+    new_a := (a << 1) | bit7 
+    cpu.r.f.c = true if bit7 == 1 else false
+    cpu.r.f.z = false
+    cpu.r.f.h = false
+    cpu.r.f.n = false
+    cpu.r.a = new_a
+}
+
+rrca :: proc(cpu: ^Cpu){
+    a := cpu.r.a
+    bit0:= a & 0x01   
+    new_a := (a >> 1) | (bit0 << 7)
+    cpu.r.f.c = true if bit0 == 1 else false
+    cpu.r.f.z = false
+    cpu.r.f.h = false
+    cpu.r.f.n = false
+    cpu.r.a = new_a
+}
+
+rla :: proc(cpu: ^Cpu){
+    a := cpu.r.a
+    old_c := u8(cpu.r.f.c)
+    bit7:= a >> 7
+    new_a := (a << 1) | old_c
+    cpu.r.f.c = true if bit7 == 1 else false
+    cpu.r.f.z = false
+    cpu.r.f.h = false
+    cpu.r.f.n = false
+    cpu.r.a = new_a
+}
+
+rra :: proc(cpu: ^Cpu){
+    a := cpu.r.a
+    old_c := u8(cpu.r.f.c)
+    bit0:= a & 0x01   
+    new_a := (a >> 1) | (old_c << 7)
+    cpu.r.f.c = true if bit0 == 1 else false
+    cpu.r.f.z = false
+    cpu.r.f.h = false
+    cpu.r.f.n = false
+    cpu.r.a = new_a
+}
+
+// a := u8(0b1000_0001)
+// a << 1      // 0000 0010: the top bit is gone
+// a >> 7      // 0000 0001: only the top bit is left, now at the bottom
