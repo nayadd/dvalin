@@ -1,0 +1,149 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Lesson 18 · Single bits</title>
+<link rel="stylesheet" href="../assets/style.css"><script src="../assets/quiz.js"></script><script src="../assets/bit-drill.js"></script></head><body><main>
+<div class="kicker">Lesson 18 · Milestone: Tetris</div>
+<h1>One bit at a time</h1>
+<p class="lede">The last 192 CB instructions: test a bit, clear a bit, set a bit. They finish the CB table. About 25 minutes.</p>
+
+<h2>A mask from a bit number</h2>
+<p>You worked out the mask for bit 3 before the lesson: <code>0000 1000</code>, or <code>0x08</code>. Bits count from 0 at the right, so it's a 1 moved three places left:</p>
+<pre><code>mask := u8(1) &lt;&lt; 3     // 0000 1000</code></pre>
+<p>That one line gives you the mask for any bit. Everything today uses it.</p>
+
+<h2>Three instructions</h2>
+<p>In Ruby terms, with <code>mask = 1 &lt;&lt; n</code>:</p>
+<table>
+<tr><th>Instruction</th><th>In Ruby</th><th>Writes back?</th></tr>
+<tr><td>BIT n, r8</td><td><code>z = (v &amp; mask) == 0</code></td><td>no: only the flags change</td></tr>
+<tr><td>RES n, r8</td><td><code>v &amp; ~mask</code> &nbsp;(clear the bit)</td><td>yes</td></tr>
+<tr><td>SET n, r8</td><td><code>v | mask</code> &nbsp;(set the bit)</td><td>yes</td></tr>
+</table>
+<p>Games use these all the time: a byte of eight on/off settings, like "is the player jumping?", is cheaper than eight bytes.</p>
+<p>In Odin, <code>~mask</code> flips every bit of the mask, so <code>v &amp; ~mask</code> keeps everything except that one bit. You used <code>~</code> for CPL in Lesson 14.</p>
+
+<h2>Three fields this time</h2>
+<p>The second byte now has a bit number in the middle:</p>
+<pre><code>CB 5A = 01 011 010
+        ^^ ^^^ ^^^
+        |   |   register (2 = D)
+        |   bit number (3)
+        operation: 01 BIT, 10 RES, 11 SET
+
+so CB 5A is BIT 3, D</code></pre>
+<p>The bit number is in the same place as <code>dest</code>: <code>(op &gt;&gt; 3) &amp; 7</code>.</p>
+<div class="task" data-bit-drill></div>
+
+<h2>Flags and cycles: two traps</h2>
+<table>
+<tr><th></th><th>Z</th><th>N</th><th>H</th><th>C</th><th>Cycles</th><th>With [HL]</th></tr>
+<tr><td>BIT</td><td>the bit is 0</td><td>0</td><td><strong>1</strong></td><td>unchanged</td><td>8</td><td><strong>12</strong></td></tr>
+<tr><td>RES · SET</td><td colspan="4">all unchanged</td><td>8</td><td>16</td></tr>
+</table>
+<ul>
+<li><strong>Z is "the bit is 0"</strong>, the opposite of what you might expect. <code>BIT 3, B</code> then <code>JR Z</code> jumps when bit 3 is <em>off</em>.</li>
+<li><strong><code>BIT n, [HL]</code> takes 12, not 16</strong>, because it reads memory but never writes it back. Your <code>step_cb</code> returns 16 for every <code>[HL]</code>, so it will need a special case.</li>
+</ul>
+<p class="sidenote">Flags and cycles are from the <a href="https://gbdev.io/gb-opcodes/optables/">opcode table</a>.</p>
+
+<h2>Check yourself</h2>
+<div data-quiz="bits"></div>
+<script>
+window.QUIZZES={bits:[
+ {q:"B = <code>0000 1000</code>. Is Z on after <code>BIT 3, B</code>?",options:["Yes, because the bit is on","No, because the bit is on","Yes, because B isn't zero","No, because H is on"],answer:1,why:"Z means \"the bit is 0\". Bit 3 is 1, so Z is off."},
+ {q:"A = <code>FF</code>. What is A after <code>RES 0, A</code>?",options:["<code>7F</code>","<code>FF</code>","<code>FE</code>","<code>00</code>"],answer:2,why:"Only bit 0 is cleared: 1111 1110."},
+ {q:"What does <code>CB C7</code> do?",options:["SET 0, A","RES 0, A","BIT 0, A","SET 7, A"],answer:0,why:"C7 = 11 000 111: SET, bit 0, register A."},
+ {q:"From Lesson 17: B = <code>1111 1100</code> (−4). What is B after <code>SRA B</code>?",options:["<code>0111 1110</code>","<code>1111 1000</code>","<code>1111 1110</code>","<code>0111 1100</code>"],answer:2,why:"Halved, with bit 7 kept: −2."}
+]};
+</script>
+
+<h2>Your task</h2>
+<div class="task">
+<h3>Extend <code>cpu.odin</code></h3>
+<ol>
+<li><strong>First</strong>, save the test file below as <code>code/tests/bits_test.odin</code>.</li>
+<li>BIT, for <code>40–7F</code>. Remember: no write-back, and 12 cycles with <code>[HL]</code>. Run <code>cb_bit_test</code>.</li>
+<li>RES for <code>80–BF</code>, and SET for <code>C0–FF</code>. Run <code>cb_res_test</code>, <code>cb_set_test</code> and <code>bit_flags_test</code>.</li>
+</ol>
+<p class="sidenote">Hint: here the procs need the bit number as well as the value, such as <code>res(v: u8, n: u8) -&gt; u8</code>. RES and SET don't touch the flags, so they don't need <code>cpu</code> at all.</p>
+</div>
+<pre><code>package tests
+import "core:testing"
+import gb ".."
+
+// Runs CB op with v in its register and F set to f.
+run_cb :: proc(op, v, f: u8) -&gt; (got, got_f: u8, cyc: int, pc: u16) {
+	prog := [?]u8{0xCB, op}
+	b := gb.Bus{rom = prog[:]}
+	cpu := gb.Cpu{bus = &amp;b}
+	gb.set_hl(&amp;cpu.r, 0xC000)
+	gb.set_r8(&amp;cpu, op &amp; 7, v)
+	cpu.r.f = transmute(gb.Flags)f
+	cyc = gb.step(&amp;cpu)
+	return gb.get_r8(&amp;cpu, op &amp; 7), transmute(u8)cpu.r.f, cyc, cpu.r.pc
+}
+
+@(test)
+cb_bit_test :: proc(t: ^testing.T) {
+	for op in u8(0x40)..=0x7F {
+		mask := u8(1) &lt;&lt; ((op &gt;&gt; 3) &amp; 7)
+		want_cyc := 12 if op &amp; 7 == 6 else 8
+		// The bit is on: Z off, H on, C unchanged (on), N cleared.
+		got, f, cyc, pc := run_cb(op, mask, 0x50)
+		testing.expectf(t, f == 0x30, "CB %02X, value %08b: expected ZNHC=0011, got %04b", op, mask, f &gt;&gt; 4)
+		testing.expectf(t, got == mask, "CB %02X: BIT must not change the value", op)
+		testing.expectf(t, cyc == want_cyc, "CB %02X: expected %d cycles, got %d", op, want_cyc, cyc)
+		testing.expectf(t, pc == 2, "CB %02X: expected PC=0002, got %04X", op, pc)
+		// The bit is off, all the others on: Z on, H on, C unchanged (off).
+		got, f, _, _ = run_cb(op, ~mask, 0x00)
+		testing.expectf(t, f == 0xA0, "CB %02X, value %08b: expected ZNHC=1010, got %04b", op, ~mask, f &gt;&gt; 4)
+		testing.expectf(t, got == ~mask, "CB %02X: BIT must not change the value", op)
+	}
+}
+
+@(test)
+cb_res_test :: proc(t: ^testing.T) {
+	for op in u8(0x80)..=0xBF {
+		mask := u8(1) &lt;&lt; ((op &gt;&gt; 3) &amp; 7)
+		want_cyc := 16 if op &amp; 7 == 6 else 8
+		got, f, cyc, _ := run_cb(op, 0xFF, 0xB0)
+		testing.expectf(t, got == ~mask, "CB %02X: expected %08b, got %08b", op, ~mask, got)
+		testing.expectf(t, f == 0xB0, "CB %02X: the flags must not change, got ZNHC=%04b", op, f &gt;&gt; 4)
+		testing.expectf(t, cyc == want_cyc, "CB %02X: expected %d cycles, got %d", op, want_cyc, cyc)
+	}
+}
+
+@(test)
+cb_set_test :: proc(t: ^testing.T) {
+	for op in u8(0xC0)..=0xFF {
+		mask := u8(1) &lt;&lt; ((op &gt;&gt; 3) &amp; 7)
+		want_cyc := 16 if op &amp; 7 == 6 else 8
+		got, f, cyc, _ := run_cb(op, 0x00, 0x40)
+		testing.expectf(t, got == mask, "CB %02X: expected %08b, got %08b", op, mask, got)
+		testing.expectf(t, f == 0x40, "CB %02X: the flags must not change, got ZNHC=%04b", op, f &gt;&gt; 4)
+		testing.expectf(t, cyc == want_cyc, "CB %02X: expected %d cycles, got %d", op, want_cyc, cyc)
+	}
+}
+
+@(test)
+bit_flags_test :: proc(t: ^testing.T) {
+	prog := [?]u8{
+		0x21, 0x00, 0xC0, // LD HL, C000
+		0xCB, 0xFE,       // SET 7, [HL]
+		0xCB, 0xC6,       // SET 0, [HL]
+		0xCB, 0xBE,       // RES 7, [HL]
+		0xCB, 0x46,       // BIT 0, [HL]
+	}
+	b: gb.Bus
+	cpu, cyc := run(&amp;b, prog[:], 5)
+	testing.expect_value(t, gb.bus_read(&amp;b, 0xC000), 0x01)
+	testing.expect(t, !cpu.r.f.z) // bit 0 is on
+	testing.expect_value(t, cyc, 12 + 16 + 16 + 16 + 12)
+}</code></pre>
+<p>The first three tests try every one of the 192 instructions. At the end, <code>odin test tests</code> should show 87 passing tests, and all 256 CB instructions will be done.</p>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://rgbds.gbdev.io/docs/gbz80.7">RGBDS: CPU instruction reference</a>. Read the entries for <code>BIT u3, r8</code> and <code>BIT u3, [HL]</code>: check the cycle counts against the table above.</p>
+
+<div class="callout ask"><strong>Stuck or curious?</strong> Ask me anything, or say "check it" after any step. Next time: the CPU is nearly complete, so we load a real test ROM and see what it says.</div>
+
+<nav class="course"><a href="0017-shifts-and-swap.html">← Lesson 17: shifts and SWAP</a><a href="../reference/opcode-decoding.html">Decoding sheet</a><span>Lesson 19: a real test ROM →</span></nav>
+</main></body></html>

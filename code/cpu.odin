@@ -570,6 +570,7 @@ rr :: proc(cpu: ^Cpu, v: u8) -> u8{
 step_cb :: proc(cpu: ^Cpu, op: u8) -> int{
     idx := op&0x07
     reg := get_r8(cpu, idx)
+    bit_num := (op >> 3) & 7
 
     switch op{
         case 0x00..=0x07:   set_r8(cpu, idx, rlc(cpu, reg))
@@ -580,6 +581,10 @@ step_cb :: proc(cpu: ^Cpu, op: u8) -> int{
         case 0x28..=0x2F:   set_r8(cpu, idx, sra(cpu, reg))
         case 0x38..=0x3F:   set_r8(cpu, idx, srl(cpu, reg))
         case 0x30..=0x37:   set_r8(cpu, idx, swap(cpu, reg))
+        case 0x40..=0x7F:   bit(cpu, reg, bit_num)
+                            return 12 if idx == 6 else 8
+        case 0x80..=0xBF:   set_r8(cpu, idx, res(reg, bit_num))
+        case 0xC0..=0xFF:   set_r8(cpu, idx, set(reg, bit_num))
         case: fmt.panicf("unknown operation %02x", op)
     }
     return 16 if idx ==6 else 8
@@ -630,6 +635,31 @@ swap :: proc(cpu: ^Cpu, v: u8) -> u8{
     return new_v
 }
 
+bit :: proc(cpu: ^Cpu, v: u8, bit_num: u8){
+    mask := u8(1) << bit_num
+    cpu.r.f.z = true if v & mask == 0 else false
+    cpu.r.f.h = true
+    cpu.r.f.n = false
+}
 
-// v << 4   →  10    the low digit moves up (the high one falls off)
-// v >> 4   →  0F    the high digit moves down
+res :: proc(v: u8, bit_num: u8) -> u8{
+    mask := u8(1) << bit_num
+    return v & ~mask 
+}
+
+set :: proc(v: u8, bit_num: u8) -> u8{
+    mask := u8(1) << bit_num
+    return v | mask 
+}
+
+
+// First, save the test file below as code/tests/bits_test.odin.
+// BIT, for 40–7F. Remember: no write-back, and 12 cycles with [HL]. Run cb_bit_test.
+
+// RES for 80–BF,
+// SET for C0–FF. 
+
+// Hint: here the procs need the bit number as well as the value, 
+// such as res(v: u8, n: u8) -> u8. 
+// RES and SET don't touch the flags, so they don't need cpu at all.
+
