@@ -35,6 +35,7 @@
 <tr><td>PUSH · POP</td><td>PUSH moves SP down by 2 and writes a 16-bit value there. POP reads it back and moves SP up by 2.</td></tr>
 <tr><td>Return address</td><td>The address of the instruction after a CALL. CALL pushes it, and RET pops it into PC.</td></tr>
 <tr><td>BCD</td><td>Binary-coded decimal: one decimal digit per hex digit, so 42 is stored as <code>0x42</code>. DAA fixes A up after BCD arithmetic.</td></tr>
+<tr><td>IE, IF</td><td>Interrupt enable (<code>FFFF</code>, set by the game) and interrupt flag (<code>FF0F</code>, set by hardware): one bit per interrupt. Handlers are at <code>0x40 + bit * 8</code>.</td></tr>
 <tr><td>IME</td><td>Interrupt master enable: one flag in the CPU. DI clears it and EI sets it.</td></tr>
 <tr><td>ROM (cartridge)</td><td>The program bytes, mapped from <code>0000</code>. Execution starts at <code>0100</code>, after the boot program.</td></tr>
 <tr><td>Rotate</td><td>Move every bit one place left or right. The bit that falls off goes into C and, in RLCA and RRCA, wraps to the other end. In RLA and RRA, the old C fills the empty end.</td></tr>

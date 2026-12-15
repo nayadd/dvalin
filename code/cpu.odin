@@ -79,6 +79,13 @@ fetch16 :: proc(cpu: ^Cpu) -> u16{
 }
 
 step :: proc(cpu: ^Cpu) -> int{
+    interrupts := handle_interrupts(cpu)
+    if interrupts !=0 {
+        return interrupts
+    }
+    if cpu.halted {
+        return 4 
+    }
     pc := cpu.r.pc
     op_code := fetch8(cpu)
     dest := (op_code >> 3) & 7
@@ -682,3 +689,34 @@ daa :: proc(cpu : ^Cpu){
     cpu.r.f.z = true if cpu.r.a == 0 else false
     cpu.r.f.h = false
 }
+
+handle_interrupts :: proc(cpu: ^Cpu) -> int{
+    pending := cpu.bus.ie & (cpu.bus.io[0x0F] & 0x1F)
+    
+    if pending != 0 { cpu.halted = false }
+    
+    if (pending != 0) && (cpu.ime == true) {
+
+        cpu.ime = false
+        push16(cpu, cpu.r.pc)
+        for bit in u8(0)..<5 { 
+            if pending & (1 << bit) != 0 {
+                cpu.r.pc = u16(0x40 + bit * 8)
+                cpu.bus.io[0x0F] &= ~(1 << bit)  
+                return 20
+            }
+        }
+    }
+    return 0
+}
+
+    // pending = ie & if_reg & 0x1F     # asking AND wanted
+
+    // if pending != 0 and ime
+    //   bit = lowest set bit of pending  # bit 0 wins: VBlank goes first
+    //   ime = false                      # no interrupts inside a handler
+    //   if_reg &= ~(1 << bit)            # this request is handled
+    //   push(pc)                         # the way back, like CALL
+    //   pc = 0x40 + bit * 8              # like RST
+    //   return 20                        # cycles, instead of running an instruction
+    // end
