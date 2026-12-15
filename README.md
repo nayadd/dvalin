@@ -1,0 +1,80 @@
+# gbOdin
+
+A Game Boy (DMG) emulator written in [Odin](https://odin-lang.org), built from scratch as a way to learn Odin and low-level programming.
+
+## Status
+
+Work in progress. The CPU is nearly complete; graphics, input and sound come next.
+
+| Part | Status |
+|---|---|
+| CPU (SM83): main instructions | 241 of 244 opcodes |
+| CPU: `CB`-prefixed instructions | all 256 |
+| Memory bus and memory map | done (no cartridge banking yet) |
+| ROM loading and serial output | done |
+| Blargg's `cpu_instrs` test ROMs | `06-ld r,r` passes; the rest are next |
+| Interrupts and timers | not started |
+| Graphics (PPU) | not started |
+| Joypad input | not started |
+| Cartridge banking (MBC1/3/5) | not started |
+| Sound (APU) | not started |
+
+### Roadmap
+
+1. Pass all of Blargg's `cpu_instrs` ROMs
+2. Interrupts and timers
+3. Background and sprite rendering
+4. Joypad input: **Tetris playable**
+5. MBC1/3/5 and save RAM: Pokémon Red, Link's Awakening
+6. Sound
+
+## Running it
+
+You need the [Odin compiler](https://odin-lang.org/docs/install/). From the `code` folder:
+
+```bash
+odin run . -- path/to/rom.gb
+```
+
+For now the emulator has no window. It runs the ROM and prints anything the ROM sends to the serial port, which is how test ROMs report their results:
+
+```
+06-ld r,r
+
+Passed
+```
+
+Test ROMs aren't included in this repository. Blargg's are in [gb-test-roms](https://github.com/retrio/gb-test-roms).
+
+## Tests
+
+Unit tests live in `code/tests`. From the `code` folder:
+
+```bash
+odin test tests
+```
+
+Most tests run a few bytes of machine code through the CPU and check registers, flags, memory and cycle counts. Some check every opcode in a group, and a few run small programs such as loops, function calls and 16-bit arithmetic.
+
+## Layout
+
+```
+code/           the emulator (package gb)
+  cpu.odin      registers, flags, instruction decoding and execution
+  bus.odin      the memory map: ROM, VRAM, WRAM, I/O, HRAM
+  main.odin     loads a ROM and runs it
+  tests/        unit tests (package tests)
+lessons/        the lessons this was built from, one HTML page per step
+reference/      cheat sheets: opcode decoding, flags, memory map, glossary
+```
+
+## How it's being built
+
+I'm writing every line of the emulator myself, one small step at a time. Each step started as a short lesson with a spec, a few hints and a set of failing tests, written with Claude acting as a tutor. The lessons are in `lessons/`, if you'd like to follow the same path.
+
+## References
+
+- [Pan Docs](https://gbdev.io/pandocs/): the standard Game Boy technical reference
+- [gbdev opcode table](https://gbdev.io/gb-opcodes/optables/): every instruction, with cycles and flags
+- [RGBDS CPU instruction reference](https://rgbds.gbdev.io/docs/gbz80.7): what each instruction does
+- [Blargg's test ROMs](https://github.com/retrio/gb-test-roms)
