@@ -1,0 +1,138 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Lesson 22 · The timer</title>
+<link rel="stylesheet" href="../assets/style.css"><script src="../assets/quiz.js"></script></head><body><main>
+<div class="kicker">Lesson 22 · Milestone: Tetris</div>
+<h1>Eleven of eleven</h1>
+<p class="lede">The timer is the first part of the Game Boy that isn't the CPU. It counts time, and it can raise an interrupt. With it, ROM 02 passes and the CPU is finished. About 30 minutes.</p>
+
+<h2>Time is cycles</h2>
+<p>Your <code>step</code> already returns how many cycles each instruction took. From now on, the main loop hands that number to everything else, so each part can catch up:</p>
+<pre><code>cycles = step(cpu)
+timer_tick(bus, cycles)    # later: ppu_tick, apu_tick...</code></pre>
+<p>The timer lives at four I/O addresses, which your bus already stores in <code>io</code>:</p>
+<table>
+<tr><th>Address</th><th>Name</th><th>What it does</th></tr>
+<tr><td><code>FF04</code></td><td><strong>DIV</strong></td><td>goes up by 1 every 256 cycles, always. Writing anything to it resets it to 0.</td></tr>
+<tr><td><code>FF05</code></td><td><strong>TIMA</strong></td><td>the counter games use. It goes up at the speed TAC picks.</td></tr>
+<tr><td><code>FF06</code></td><td><strong>TMA</strong></td><td>where TIMA restarts after it overflows</td></tr>
+<tr><td><code>FF07</code></td><td><strong>TAC</strong></td><td>bit 2: TIMA on or off. Bits 0–1: its speed.</td></tr>
+</table>
+<table>
+<tr><th>TAC bits 0–1</th><th>TIMA goes up every</th></tr>
+<tr><td><code>00</code></td><td>1024 cycles</td></tr>
+<tr><td><code>01</code></td><td>16 cycles</td></tr>
+<tr><td><code>10</code></td><td>64 cycles</td></tr>
+<tr><td><code>11</code></td><td>256 cycles</td></tr>
+</table>
+<p>When TIMA goes past <code>FF</code>, it doesn't wrap to 0. It's set to TMA, and the timer interrupt is requested: <strong>bit 2 of IF</strong>, the one your <code>handle_interrupts</code> sends to <code>0050</code>.</p>
+<p class="sidenote">Pan Docs counts in M-cycles (4 of ours each): "every 256 M-cycles" is 1024 of our cycles. From <a href="https://gbdev.io/pandocs/Timer_and_Divider_Registers.html">Pan Docs: Timer and divider registers</a>.</p>
+
+<h2>Counting leftovers</h2>
+<p>An instruction takes 4 to 24 cycles, but DIV ticks every 256. So the timer keeps its own running total of cycles, and spends it 256 at a time:</p>
+<pre><code>div_cycles += cycles
+while div_cycles >= 256
+  div_cycles -= 256
+  div += 1
+end</code></pre>
+<p>Use <code>while</code>, not <code>if</code>: with the 16-cycle speed, one 20-cycle step could need one tick, and a big test tick needs several. TIMA works the same way, with its own total (<code>tima_cycles</code>) and the period from the table, and only when TAC bit 2 is on.</p>
+<p>The two totals have to live somewhere that lasts between calls. Your <code>Bus</code> is the natural place: add <code>div_cycles: int</code> and <code>tima_cycles: int</code>. In Odin, <code>for x &gt;= 256 { ... }</code> is a while loop.</p>
+<p>Finally, writing to DIV resets it. That's a new case in <code>bus_write</code> for <code>0xFF04</code>, <strong>above</strong> the I/O range case, which sets DIV and <code>div_cycles</code> to 0. Odin runs the first case that matches.</p>
+
+<h2>Check yourself</h2>
+<div data-quiz="timer"></div>
+<script>
+window.QUIZZES={timer:[
+ {q:"TAC = <code>0x06</code>. How often does TIMA go up?",options:["Never: it's off","Every 16 cycles","Every 64 cycles","Every 1024 cycles"],answer:2,why:"0x06 = 110: bit 2 on, speed 10, which is every 64 cycles."},
+ {q:"TIMA = <code>FF</code>, TMA = <code>80</code>, and the timer ticks once. What happens?",options:["TIMA becomes 00","TIMA becomes 80, and IF bit 2 is set","TIMA stays FF","TMA becomes 00"],answer:1,why:"Overflow reloads from TMA and requests the timer interrupt."},
+ {q:"Why keep <code>div_cycles</code> instead of adding to DIV straight from <code>cycles</code>?",options:["Because instructions take far fewer than 256 cycles, so the leftovers have to add up","Because DIV is read-only","To make it run faster","Because step returns M-cycles"],answer:0,why:"Leftover cycles carry over to the next call."},
+ {q:"From Lesson 21: IE = <code>0x1F</code>, IF = <code>0x0C</code>, IME on. Where does the CPU jump?",options:["<code>0048</code>","<code>0050</code>","<code>0058</code>","<code>0060</code>"],answer:1,why:"0x0C has bits 2 and 3. The lowest, bit 2, goes first: 0x40 + 2 × 8."}
+]};
+</script>
+
+<h2>Your task</h2>
+<div class="task">
+<h3>A working timer</h3>
+<ol>
+<li>First, save the tests below as <code>code/tests/timer_test.odin</code>. They won't compile until <code>timer_tick</code> exists.</li>
+<li>Add the two totals to <code>Bus</code>, and write <code>timer_tick :: proc(b: ^Bus, cycles: int)</code> in <code>bus.odin</code>. Start with DIV and run <code>div_counts_test</code>, then add TIMA.</li>
+<li>Add the <code>0xFF04</code> case to <code>bus_write</code>.</li>
+<li>In <code>main.odin</code>, pass each step's cycles to <code>timer_tick</code>.</li>
+<li>Run all the tests, rebuild, and run every ROM.</li>
+</ol>
+<p class="sidenote">Hint: for the speed table, an Odin fixed array works like a Ruby array literal: <code>periods := [4]int{1024, 16, 64, 256}</code>, then <code>periods[tac &amp; 3]</code>.</p>
+</div>
+<pre><code>package tests
+import "core:testing"
+import gb ".."
+
+DIV  :: 0x04
+TIMA :: 0x05
+TMA  :: 0x06
+TAC  :: 0x07
+
+@(test)
+div_counts_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	gb.timer_tick(&amp;b, 255)
+	testing.expect_value(t, b.io[DIV], 0)   // not yet
+	gb.timer_tick(&amp;b, 1)
+	testing.expect_value(t, b.io[DIV], 1)   // every 256 cycles
+	gb.timer_tick(&amp;b, 256 * 3)
+	testing.expect_value(t, b.io[DIV], 4)   // a big tick counts more than once
+}
+
+@(test)
+div_write_resets_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	gb.timer_tick(&amp;b, 256 * 5 + 200)
+	gb.bus_write(&amp;b, 0xFF04, 0x55)          // any write...
+	testing.expect_value(t, b.io[DIV], 0)   // ...resets DIV to 0
+	gb.timer_tick(&amp;b, 100)
+	testing.expect_value(t, b.io[DIV], 0)   // and starts the count again
+}
+
+@(test)
+tima_off_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	b.io[TAC] = 0x01                        // fastest speed, but bit 2 is off
+	gb.timer_tick(&amp;b, 10_000)
+	testing.expect_value(t, b.io[TIMA], 0)
+}
+
+@(test)
+tima_speeds_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	b.io[TAC] = 0x05                        // on, every 16 cycles
+	gb.timer_tick(&amp;b, 15)
+	testing.expect_value(t, b.io[TIMA], 0)
+	gb.timer_tick(&amp;b, 1)
+	testing.expect_value(t, b.io[TIMA], 1)
+	gb.timer_tick(&amp;b, 48)
+	testing.expect_value(t, b.io[TIMA], 4)
+
+	c: gb.Bus
+	c.io[TAC] = 0x04                        // on, every 1024 cycles
+	gb.timer_tick(&amp;c, 1020)
+	gb.timer_tick(&amp;c, 4)
+	testing.expect_value(t, c.io[TIMA], 1)
+}
+
+@(test)
+tima_overflow_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	b.io[TAC] = 0x05
+	b.io[TIMA] = 0xFF
+	b.io[TMA] = 0xAB
+	b.io[0x0F] = 0x01                       // VBlank already waiting
+	gb.timer_tick(&amp;b, 16)
+	testing.expect_value(t, b.io[TIMA], 0xAB)  // reloaded from TMA
+	testing.expect_value(t, b.io[0x0F], 0x05)  // timer requested, VBlank kept
+}</code></pre>
+<p>All 100 tests should pass, and so should all eleven ROMs, including <strong>02-interrupts</strong>. I checked both on a throwaway copy of your code.</p>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://gbdev.io/pandocs/Timer_and_Divider_Registers.html">Pan Docs: Timer and divider registers</a>. It's short. Then skim "Timer obscure behaviour" to see what we've simplified.</p>
+
+<div class="callout ask"><strong>Stuck or curious?</strong> Ask me anything, or say "check it" after any step. Next time: the screen.</div>
+
+<nav class="course"><a href="0021-interrupts.html">← Lesson 21: interrupts</a><a href="../reference/memory-map.html">Memory map</a><span>Lesson 23: the screen →</span></nav>
+</main></body></html>

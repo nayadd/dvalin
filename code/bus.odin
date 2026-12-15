@@ -1,5 +1,10 @@
 package gb
 
+DIV  :: 0x04
+TIMA :: 0x05
+TMA  :: 0x06
+TAC  :: 0x07
+
 Bus :: struct{
     rom: []u8,
     vram: [0x2000]u8, //8kb
@@ -8,7 +13,9 @@ Bus :: struct{
     oam: [0xA0]u8, //160b
     io: [0x80]u8, //128b 
     hram: [0x7F]u8, //127b
-    ie: u8, //1b
+    ie: u8, //1b,
+    div_cycles:  int,   // cycles not yet turned into a DIV tick
+    tima_cycles: int,   // cycles not yet turned into a TIMA tick
 }
 
 bus_read :: proc(b: ^Bus, addr: u16) -> u8 {
@@ -36,6 +43,8 @@ bus_write :: proc(b: ^Bus, addr: u16, v:u8) {
         case 0xC000..=0xDFFF: b.wram[addr - 0xC000] = v
         case 0xE000..=0xFDFF: b.wram[addr - 0xE000] = v 
         case 0xFE00..=0xFE9F: b.oam[addr - 0xFE00] = v
+        case 0xFF04:          b.io[DIV] = 0
+                              b.div_cycles = 0
         case 0xFF00..=0xFF7F: b.io[addr - 0xFF00] = v
         case 0xFF80..=0xFFFE: b.hram[addr - 0xFF80] = v
         case 0xFFFF: b.ie = v
@@ -54,3 +63,39 @@ bus_write16 :: proc(b: ^Bus, addr: u16, v:u16) {
     bus_write(b, addr, u8(v))
     bus_write(b, addr+1, u8(v >> 8))
 }
+
+timer_tick :: proc(b: ^Bus, cycles: int){
+    b.div_cycles += cycles
+    for b.div_cycles >= 256 {
+        b.div_cycles -=256
+        b.io[DIV] +=1
+    }
+    
+    if b.io[TAC] & 0x04 ==0 {return}
+    periods := [4]int{1024, 16, 64, 256}
+    period := periods[b.io[TAC] & 3]
+    b.tima_cycles += cycles
+    for b.tima_cycles >= period{
+        b.tima_cycles -= period
+        if b.io[TIMA] == 0xFF{
+            b.io[TIMA] = b.io[TMA]
+            b.io[0x0F] |= 0x04
+        }else{
+            b.io[TIMA] += 1
+        }
+    }
+}
+
+
+// return if tac & 0x04 == 0          # TIMA is off
+// period = [1024, 16, 64, 256][tac & 3]
+// tima_cycles += cycles
+// while tima_cycles >= period
+//   tima_cycles -= period
+//   if tima == 0xFF
+//     tima = tma
+//     if_reg |= 0x04                 # request the timer interrupt
+//   else
+//     tima += 1
+//   end
+// end

@@ -24,7 +24,7 @@ main :: proc() {
         cpu.r.sp = 0xFFFE
 
         for i in 0..<10000000{
-            step(&cpu)
+            timer_tick(&b, step(&cpu))
             if cpu.bus.io[0x02] == 0x81 {
                 fmt.print(rune(cpu.bus.io[0x01]))
             }
