@@ -4,15 +4,15 @@ A Game Boy (DMG) emulator written in [Odin](https://odin-lang.org), built from s
 
 ## Status
 
-Work in progress. The CPU is nearly complete; graphics, input and sound come next.
+Work in progress. The CPU is complete apart from interrupts; graphics, input and sound come next.
 
 | Part | Status |
 |---|---|
-| CPU (SM83): main instructions | 241 of 244 opcodes |
+| CPU (SM83): main instructions | 243 of 244 opcodes (all but `STOP`) |
 | CPU: `CB`-prefixed instructions | all 256 |
 | Memory bus and memory map | done (no cartridge banking yet) |
 | ROM loading and serial output | done |
-| Blargg's `cpu_instrs` test ROMs | `06-ld r,r` passes; the rest are next |
+| Blargg's `cpu_instrs` test ROMs | 10 of 11 pass; `02-interrupts` needs interrupts |
 | Interrupts and timers | not started |
 | Graphics (PPU) | not started |
 | Joypad input | not started |
@@ -21,12 +21,11 @@ Work in progress. The CPU is nearly complete; graphics, input and sound come nex
 
 ### Roadmap
 
-1. Pass all of Blargg's `cpu_instrs` ROMs
-2. Interrupts and timers
-3. Background and sprite rendering
-4. Joypad input: **Tetris playable**
-5. MBC1/3/5 and save RAM: Pokémon Red, Link's Awakening
-6. Sound
+1. Interrupts and timers, to pass the last `cpu_instrs` ROM
+2. Background and sprite rendering
+3. Joypad input: **Tetris playable**
+4. MBC1/3/5 and save RAM: Pokémon Red, Link's Awakening
+5. Sound
 
 ## Running it
 

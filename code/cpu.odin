@@ -306,6 +306,12 @@ step :: proc(cpu: ^Cpu) -> int{
         case 0xF3:          cpu.ime = false
                             return 4
 
+        case 0xD9:          cpu.r.pc = pop16(cpu)
+                            cpu.ime = true
+                            return 16
+        case 0x27:          daa(cpu)
+                            return 4
+
         case:               fmt.panicf("unimplemented opcode %02X at %04X", op_code, pc)
     }
 }
@@ -656,4 +662,23 @@ res :: proc(v: u8, bit_num: u8) -> u8{
 set :: proc(v: u8, bit_num: u8) -> u8{
     mask := u8(1) << bit_num
     return v | mask 
+}
+
+daa :: proc(cpu : ^Cpu){
+    adj := u8(0)
+    if cpu.r.f.n == false{
+        if cpu.r.f.h ==true || (cpu.r.a &0x0F)> 9 {
+            adj += 0x06}
+        if cpu.r.f.c || cpu.r.a > 0x99 {
+            adj += 0x60
+            cpu.r.f.c = true
+        }
+        cpu.r.a += adj
+    }else{
+        if cpu.r.f.h == true {adj += 0x06}
+        if cpu.r.f.c == true {adj += 0x60}
+        cpu.r.a -= adj
+    }
+    cpu.r.f.z = true if cpu.r.a == 0 else false
+    cpu.r.f.h = false
 }

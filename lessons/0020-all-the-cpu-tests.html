@@ -1,0 +1,130 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Lesson 20 · All the CPU tests</title>
+<link rel="stylesheet" href="../assets/style.css"><script src="../assets/quiz.js"></script></head><body><main>
+<div class="kicker">Lesson 20 · Milestone: Tetris</div>
+<h1>Ten more verdicts</h1>
+<p class="lede">Run the other ten Blargg ROMs, then add the two instructions that stop three of them: RETI and DAA. About 30 minutes.</p>
+
+<h2>Run them all</h2>
+<p>Download the other ten ROMs from <a href="https://github.com/retrio/gb-test-roms/tree/master/cpu_instrs/individual">cpu_instrs/individual</a> into your <code>roms</code> folder. Short names are easier to type: <code>01-special.gb</code>, <code>02-interrupts.gb</code> and so on.</p>
+<p><code>odin run</code> recompiles every time, so for eleven ROMs it's quicker to build once and then run the program. From the <code>code</code> folder:</p>
+<pre><code>odin build . -out:gb
+for f in roms/*.gb; do ./gb "$f"; done</code></pre>
+<p>That <code>for</code> loop is the shell's version of Ruby's <code>Dir["roms/*.gb"].each</code>.</p>
+
+<h2>What to expect</h2>
+<p>I ran all eleven on a copy of your CPU before writing this. Check that yours does the same:</p>
+<table>
+<tr><th>ROM</th><th>Result</th><th>Why</th></tr>
+<tr><td>03, 04, 05, 06, 08, 09, 10</td><td><strong>Passed</strong></td><td>your instructions are right</td></tr>
+<tr><td>01-special</td><td>stops at <code>27</code></td><td>DAA is missing</td></tr>
+<tr><td>11-op a,(hl)</td><td>stops at <code>27</code></td><td>DAA is missing</td></tr>
+<tr><td>07-jr,jp,call,ret,rst</td><td>stops at <code>D9</code></td><td>RETI is missing</td></tr>
+<tr><td>02-interrupts</td><td><strong>Failed #2</strong></td><td>needs real interrupts: a later lesson</td></tr>
+</table>
+<p>Seven passes from real test ROMs, on the first try, is a strong result. Today's goal is ten.</p>
+
+<h2>RETI</h2>
+<p>"Return from interrupt": a <code>RET</code> that also turns interrupts back on. You have both halves already:</p>
+<pre><code># RETI (D9), 16 cycles
+pc = pop
+ime = true</code></pre>
+
+<h2>DAA: decimal in hex</h2>
+<p>Games often keep scores in <strong>BCD</strong>, binary-coded decimal: each hex digit holds one decimal digit, so the score 42 is stored as <code>0x42</code>. That makes it easy to draw on screen, digit by digit.</p>
+<p>The trouble is that the CPU adds in binary:</p>
+<pre><code>0x15 + 0x27 = 0x3C    # but as decimal, 15 + 27 should be 42</code></pre>
+<p><code>DAA</code>, "decimal adjust A", runs right after the addition and fixes A up. The rule, after an addition:</p>
+<ul>
+<li>If the low digit went past 9 (it's more than 9, or H is on): add <code>0x06</code>.</li>
+<li>If the whole value went past 99 (A is more than <code>0x99</code>, or C is on): add <code>0x60</code>, and set C.</li>
+</ul>
+<pre><code>0x3C: low digit C is more than 9  →  0x3C + 0x06 = 0x42   ✓</code></pre>
+<p>After a subtraction (N is on), it subtracts instead, and only H and C decide, not the digits:</p>
+<pre><code>adj = 0
+adj += 0x06 if h
+adj += 0x60 if c
+a -= adj</code></pre>
+<p><strong>Work out the adjustment first, from the values before you change anything, then apply it once.</strong> Checking the low digit after you've already added <code>0x60</code> works too, but adding them one at a time and re-checking is how most DAA bugs happen.</p>
+<table>
+<tr><th>Flag</th><th>After DAA</th></tr>
+<tr><td>Z</td><td>the result is 0</td></tr>
+<tr><td>N</td><td>unchanged: it's how DAA knows which way to go</td></tr>
+<tr><td>H</td><td>always 0</td></tr>
+<tr><td>C</td><td>after an addition: set if it added <code>0x60</code>; after a subtraction: unchanged</td></tr>
+</table>
+<p class="sidenote">The rule is from the <a href="https://rgbds.gbdev.io/docs/gbz80.7">RGBDS manual</a> entry for DAA, and the cycles from the <a href="https://gbdev.io/gb-opcodes/optables/">opcode table</a>: 4 for DAA, 16 for RETI.</p>
+
+<h2>Check yourself</h2>
+<div data-quiz="daa"></div>
+<script>
+window.QUIZZES={daa:[
+ {q:"A = <code>0x09</code>. After <code>ADD A, 0x01</code> and <code>DAA</code>, what is in A?",options:["<code>0x0A</code>","<code>0x16</code>","<code>0x10</code>","<code>0x01</code>"],answer:2,why:"0x0A's low digit is more than 9, so add 6: 0x10, which reads as decimal 10."},
+ {q:"In BCD, how is the score 57 stored?",options:["<code>0x39</code>","<code>0x57</code>","<code>0x75</code>","<code>0x05</code>"],answer:1,why:"One decimal digit per hex digit."},
+ {q:"What does RETI do that RET doesn't?",options:["Sets IME","Pops twice","Clears IME","Sets the Z flag"],answer:0,why:"It returns and turns interrupts back on in one instruction."},
+ {q:"From Lesson 19: which two addresses does a test ROM use to print a character?",options:["<code>FF00</code> and <code>FF01</code>","<code>FF02</code> and <code>FF03</code>","<code>FF01</code> and <code>FF02</code>","<code>FF40</code> and <code>FF41</code>"],answer:2,why:"The byte goes in FF01, then 81 in FF02 sends it."}
+]};
+</script>
+
+<h2>Your task</h2>
+<div class="task">
+<h3>Ten of eleven</h3>
+<ol>
+<li>Download the ten ROMs, run all eleven, and compare with the table above.</li>
+<li>Save the test file below as <code>code/tests/daa_reti_test.odin</code>.</li>
+<li><code>D9</code>: RETI. Run <code>reti_test</code>, then ROM 07.</li>
+<li><code>27</code>: DAA. Run <code>daa_test</code>, then ROMs 01 and 11.</li>
+</ol>
+<p class="sidenote">Hint: for DAA's "low digit is more than 9", you already know the mask from Lesson 5. If <code>daa_test</code> passes but a ROM still says Failed, tell me what it prints: that's the start of debugging.</p>
+</div>
+<pre><code>package tests
+import "core:testing"
+import gb ".."
+
+// Runs LD A, a then op b then DAA, and checks A and the flags.
+check_daa :: proc(t: ^testing.T, a, op, v, want_a, want_f: u8) {
+	prog := [?]u8{0x3E, a, op, v, 0x27}
+	b: gb.Bus
+	cpu, cyc := run(&amp;b, prog[:], 3)
+	f := transmute(u8)cpu.r.f
+	sign := "+" if op == 0xC6 else "-"
+	testing.expectf(t, cpu.r.a == want_a, "%02X %s %02X: expected A=%02X after DAA, got %02X", a, sign, v, want_a, cpu.r.a)
+	testing.expectf(t, f == want_f, "%02X %s %02X: expected ZNHC=%04b after DAA, got %04b", a, sign, v, want_f &gt;&gt; 4, f &gt;&gt; 4)
+	testing.expect_value(t, cyc, 8 + 8 + 4)
+}
+
+@(test)
+daa_test :: proc(t: ^testing.T) {
+	ADD :: 0xC6
+	SUB :: 0xD6
+	check_daa(t, 0x15, ADD, 0x27, 0x42, 0x00) // 3C: the low digit is too big
+	check_daa(t, 0x09, ADD, 0x01, 0x10, 0x00) // 0A: same
+	check_daa(t, 0x08, ADD, 0x08, 0x16, 0x00) // 10, with H: the low digit carried
+	check_daa(t, 0x90, ADD, 0x20, 0x10, 0x10) // B0: the high digit is too big, so C
+	check_daa(t, 0x99, ADD, 0x01, 0x00, 0x90) // 9A: both, so 00 with Z and C
+	check_daa(t, 0x42, SUB, 0x15, 0x27, 0x40) // 2D, with H: N stays on
+	check_daa(t, 0x10, SUB, 0x20, 0x90, 0x50) // F0, with C: C stays on
+}
+
+@(test)
+reti_test :: proc(t: ^testing.T) {
+	prog := [?]u8{
+		0x31, 0xFE, 0xDF, // LD SP, DFFE
+		0xD9,             // RETI
+	}
+	b: gb.Bus
+	gb.bus_write16(&amp;b, 0xDFFE, 0x1234) // the return address
+	cpu, cyc := run(&amp;b, prog[:], 2)
+	testing.expect_value(t, cpu.r.pc, 0x1234)
+	testing.expect_value(t, cpu.r.sp, 0xE000)
+	testing.expect(t, cpu.ime)
+	testing.expect_value(t, cyc, 12 + 16)
+}</code></pre>
+<p>At the end, <code>odin test tests</code> should show 90 passing tests, and ten of the eleven ROMs should print Passed.</p>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://rgbds.gbdev.io/docs/gbz80.7">RGBDS: CPU instruction reference</a>. Read the DAA entry, then compare it with your code step by step.</p>
+
+<div class="callout ask"><strong>Stuck or curious?</strong> Ask me anything, or say "check it" after any step. Next time: interrupts, so that ROM 02 can pass too.</div>
+
+<nav class="course"><a href="0019-a-real-test-rom.html">← Lesson 19: a real test ROM</a><a href="../reference/flags.html">Flags sheet</a><span>Lesson 21: interrupts →</span></nav>
+</main></body></html>
