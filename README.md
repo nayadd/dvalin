@@ -15,7 +15,7 @@ Work in progress. The CPU is complete and passes all of Blargg's CPU tests; grap
 | Blargg's `cpu_instrs` test ROMs | all 11 pass |
 | Interrupts and HALT | done |
 | Timer | done |
-| Graphics (PPU) | not started |
+| Graphics (PPU) | started: tiles decode to pixels |
 | Joypad input | not started |
 | Cartridge banking (MBC1/3/5) | not started |
 | Sound (APU) | not started |

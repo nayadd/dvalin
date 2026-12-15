@@ -30,7 +30,7 @@ main :: proc() {
             }
             cpu.bus.io[0x02] = 0
         }
-
+        print_tile(&b, 0x50)
     }
     
     return

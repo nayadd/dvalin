@@ -1,0 +1,119 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Lesson 23 · Tiles</title>
+<link rel="stylesheet" href="../assets/style.css"><script src="../assets/quiz.js"></script></head><body><main>
+<div class="kicker">Lesson 23 · Milestone: Tetris</div>
+<h1>Your first pixels</h1>
+<p class="lede">The screen is built from 8 × 8 tiles stored in VRAM. Today you'll decode one into pixels, and print the letters a test ROM leaves behind in your VRAM. About 30 minutes.</p>
+
+<h2>The screen is made of tiles</h2>
+<p>The Game Boy doesn't store a picture of the screen. It stores <strong>tiles</strong>, small 8 × 8 images, plus a map saying which tile goes where. A Tetris block, a letter, a piece of the border: each one is a tile, drawn as many times as needed.</p>
+<p>The tiles live in VRAM, starting at <code>8000</code>. As you worked out in the warm-up, each pixel is 2 bits, so a tile is 16 bytes. Tile number <code>n</code> starts at:</p>
+<pre><code>0x8000 + n * 16</code></pre>
+<p>Your <code>vram</code> array starts at <code>8000</code>, so inside it, that's index <code>n * 16</code>. It's the same subtraction as <code>io</code> in the last lesson.</p>
+
+<h2>Two bytes per row, one bit from each</h2>
+<p>Each row of 8 pixels takes 2 bytes, so row <code>y</code> is at <code>n * 16 + y * 2</code>. But the 2 bits of a pixel aren't next to each other. The <strong>first byte holds the low bit of all 8 pixels</strong>, and the second byte holds the high bit. Bit 7 is the leftmost pixel.</p>
+<p>Here's the first row of Pan Docs' example tile, <code>3C 7E</code>:</p>
+<pre><code>            x:  0 1 2 3 4 5 6 7
+first  (lo) 3C  0 0 1 1 1 1 0 0
+second (hi) 7E  0 1 1 1 1 1 1 0
+shade = hi lo   0 2 3 3 3 3 2 0</code></pre>
+<p>Pixel <code>x</code> uses bit <code>7 - x</code> of each byte. In Ruby:</p>
+<pre><code>bit   = 7 - x
+lo    = (low_byte  &gt;&gt; bit) &amp; 1
+hi    = (high_byte &gt;&gt; bit) &amp; 1
+shade = (hi &lt;&lt; 1) | lo</code></pre>
+<p>You've done all of this before: shifting a bit down to position 0 is how your <code>bit</code> proc in Lesson 18 worked.</p>
+<p class="sidenote">From <a href="https://gbdev.io/pandocs/Tile_Data.html">Pan Docs: Tile data</a>. There's a second way to number tiles, which the background can use. It's for next lesson.</p>
+
+<h2>Check yourself</h2>
+<div data-quiz="tiles"></div>
+<script>
+window.QUIZZES={tiles:[
+ {q:"At what address does tile 3 start?",options:["<code>8003</code>","<code>8030</code>","<code>8018</code>","<code>8300</code>"],answer:1,why:"3 × 16 = 48 = 0x30."},
+ {q:"A row's bytes are <code>80 80</code>. What's the shade of pixel 0, the leftmost?",options:["0","1","2","3"],answer:3,why:"Bit 7 is set in both bytes: hi = 1, lo = 1, so shade 3."},
+ {q:"A row's bytes are <code>00 01</code>. Which pixel isn't shade 0?",options:["Pixel 0, shade 2","Pixel 7, shade 1","Pixel 7, shade 2","Pixel 0, shade 1"],answer:2,why:"Bit 0 is pixel 7. It's set in the second (high) byte only: shade 10 in binary, which is 2."},
+ {q:"From Lesson 22: TAC = <code>0x05</code>. How often does TIMA go up?",options:["Every 1024 cycles","Every 16 cycles","Every 64 cycles","Never"],answer:1,why:"Bit 2 on, speed 01: every 16 cycles."}
+]};
+</script>
+
+<h2>Your task</h2>
+<div class="task">
+<h3>Decode a tile</h3>
+<ol>
+<li>First, save the tests below as <code>code/tests/tile_test.odin</code>. They won't compile until <code>tile_pixel</code> exists.</li>
+<li>Make a new file, <code>code/ppu.odin</code>, in <code>package gb</code>. The screen hardware is called the <strong>PPU</strong>, the picture processing unit, and it'll grow over the next lessons.</li>
+<li>Write <code>tile_pixel :: proc(b: ^Bus, tile: u8, x, y: u8) -&gt; u8</code>. It returns the shade, 0 to 3. Run the tests.</li>
+<li>Write <code>print_tile :: proc(b: ^Bus, tile: u8)</code>, which prints the tile as 8 lines of text, using one character per shade. For example <code>" .o#"</code>: a string can be indexed like an array, and <code>rune(shades[i])</code> turns the byte into a character.</li>
+</ol>
+</div>
+<pre><code>package tests
+import "core:testing"
+import gb ".."
+
+// The example tile from Pan Docs' "Tile Data" page.
+EXAMPLE_TILE :: [16]u8{
+	0x3C, 0x7E, 0x42, 0x42, 0x42, 0x42, 0x42, 0x42,
+	0x7E, 0x5E, 0x7E, 0x0A, 0x7C, 0x56, 0x38, 0x7C,
+}
+
+// What it looks like: one shade (0-3) per pixel.
+EXAMPLE_PIXELS :: [8][8]u8{
+	{0, 2, 3, 3, 3, 3, 2, 0},
+	{0, 3, 0, 0, 0, 0, 3, 0},
+	{0, 3, 0, 0, 0, 0, 3, 0},
+	{0, 3, 0, 0, 0, 0, 3, 0},
+	{0, 3, 1, 3, 3, 3, 3, 0},
+	{0, 1, 1, 1, 3, 1, 3, 0},
+	{0, 3, 1, 3, 1, 3, 2, 0},
+	{0, 2, 3, 3, 3, 2, 0, 0},
+}
+
+// Writes the example tile through the bus, at a VRAM address.
+put_tile :: proc(b: ^gb.Bus, addr: u16) {
+	tile := EXAMPLE_TILE
+	for v, i in tile do gb.bus_write(b, addr + u16(i), v)
+}
+
+@(test)
+tile_pixel_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	put_tile(&amp;b, 0x8000) // tile 0
+	want := EXAMPLE_PIXELS
+	for y in u8(0)..&lt;8 {
+		for x in u8(0)..&lt;8 {
+			got := gb.tile_pixel(&amp;b, 0, x, y)
+			testing.expectf(t, got == want[y][x], "pixel x=%d y=%d: expected %d, got %d", x, y, want[y][x], got)
+		}
+	}
+}
+
+@(test)
+tile_number_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	put_tile(&amp;b, 0x8010) // tile 1: 16 bytes after tile 0
+	put_tile(&amp;b, 0x8FF0) // tile 255
+	testing.expect_value(t, gb.tile_pixel(&amp;b, 1, 1, 0), 2)
+	testing.expect_value(t, gb.tile_pixel(&amp;b, 1, 3, 7), 3)
+	testing.expect_value(t, gb.tile_pixel(&amp;b, 255, 2, 4), 1)
+	testing.expect_value(t, gb.tile_pixel(&amp;b, 0, 1, 0), 0) // tile 0 is still empty
+}</code></pre>
+
+<h2>The payoff</h2>
+<p>Blargg's ROMs draw their results on the screen as well as the serial port, so they copy a font into VRAM. Its tiles are numbered by character code, so the letter <code>P</code> (<code>0x50</code>) is tile <code>0x50</code>.</p>
+<p>At the end of <code>main</code>, after the loop, call <code>print_tile(&amp;b, 0x50)</code> and run ROM 06. In my throwaway copy of your code, this is what came out:</p>
+<pre><code> #####
+ ##  ##
+ ##  ##
+ #####
+ ##
+ ##
+ ##</code></pre>
+<p>Those are the first pixels your emulator has drawn. Try a few more letters too, like <code>0x61</code> for <code>a</code>. You can remove the call afterwards.</p>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://gbdev.io/pandocs/Tile_Data.html">Pan Docs: Tile data</a>. Read up to the example, then check the second row by hand.</p>
+
+<div class="callout ask"><strong>Stuck or curious?</strong> Ask me anything, or say "check it" after any step. Next time: the background map, which says where each tile goes on the screen.</div>
+
+<nav class="course"><a href="0022-the-timer.html">← Lesson 22: the timer</a><a href="../reference/memory-map.html">Memory map</a><span>Lesson 24: the background →</span></nav>
+</main></body></html>
