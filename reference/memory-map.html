@@ -11,7 +11,7 @@
 <tr><td><code>E000–FDFF</code></td><td>~7.5 KiB</td><td>Echo RAM</td><td>Mirror of <code>C000–DDFF</code>. Nintendo said not to use it.</td></tr>
 <tr><td><code>FE00–FE9F</code></td><td>160 B</td><td>OAM</td><td>Sprite attributes.</td></tr>
 <tr><td><code>FEA0–FEFF</code></td><td>96 B</td><td>Not usable</td><td>We read 0xFF and ignore writes (a simplification).</td></tr>
-<tr><td><code>FF00–FF7F</code></td><td>128 B</td><td>I/O registers</td><td>Joypad, serial, timer, LCD, sound…</td></tr>
+<tr><td><code>FF00–FF7F</code></td><td>128 B</td><td>I/O registers</td><td>Joypad, serial, timer, LCD, sound… Serial: <code>FF01</code> holds the byte, and writing <code>81</code> to <code>FF02</code> sends it.</td></tr>
 <tr><td><code>FF80–FFFE</code></td><td>127 B</td><td>High RAM (HRAM)</td><td></td></tr>
 <tr><td><code>FFFF</code></td><td>1 B</td><td>IE</td><td>Interrupt Enable register.</td></tr>
 </table>

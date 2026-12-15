@@ -1,0 +1,91 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Lesson 19 · A real test ROM</title>
+<link rel="stylesheet" href="../assets/style.css"><script src="../assets/quiz.js"></script></head><body><main>
+<div class="kicker">Lesson 19 · Milestone: Tetris</div>
+<h1>Passed</h1>
+<p class="lede">So far, only my tests have checked your CPU. Today a real Game Boy program does: a test ROM written by Blargg, which nearly every emulator author uses. About 30 minutes.</p>
+
+<h2>What a test ROM is</h2>
+<p>A ROM is the contents of a cartridge: just bytes, starting at address <code>0000</code>. Blargg's <code>cpu_instrs</code> ROMs run thousands of instructions with different inputs, add up the results, and compare the total with the right answer. Then they print <strong>Passed</strong> or <strong>Failed</strong>.</p>
+<p>We'll start with <code>06-ld r,r.gb</code>, which tests the <code>LD r8, r8</code> block you wrote in Lesson 4.</p>
+<p class="sidenote">The ROMs and their readme are in the <a href="https://github.com/retrio/gb-test-roms/tree/master/cpu_instrs">gb-test-roms repository</a>.</p>
+
+<h2>Three things your emulator needs</h2>
+<h3>1. Load the ROM and start at 0100</h3>
+<p>On a real Game Boy, a small boot program runs first, then jumps to <code>0100</code>, where every cartridge starts. We skip the boot program and set up what it leaves behind:</p>
+<pre><code>pc = 0x0100
+sp = 0xFFFE</code></pre>
+<p>You found the reading part before the lesson:</p>
+<pre><code>data, err := os.read_entire_file(path, context.allocator)</code></pre>
+<p>Its result is a <code>[]u8</code>, and your <code>Bus</code> already has a <code>rom: []u8</code> field.</p>
+
+<h3>2. Print what the ROM sends to the serial port</h3>
+<p>The ROM has no screen yet, because we haven't built one. But it also sends every character through the <strong>serial port</strong>, the link cable socket. It does that with two writes:</p>
+<pre><code>mem[0xFF01] = 'P'     # the byte to send
+mem[0xFF02] = 0x81    # "send it now"</code></pre>
+<p>Your bus already stores both in <code>io</code>. So after each <code>step</code>, your main loop can check: is <code>io[0x02]</code> equal to <code>0x81</code>? If so, print <code>io[0x01]</code> as a character and set <code>io[0x02]</code> back to 0, so it isn't printed twice. In Odin, <code>rune(x)</code> turns a byte into a character that <code>fmt.print</code> shows as a letter.</p>
+
+<h3>3. DI and EI</h3>
+<p>The ROM starts with <code>DI</code> (<code>F3</code>), "disable interrupts". You don't have it yet. Interrupts come later in the course, so for now these two just switch a flag:</p>
+<table>
+<tr><th>Opcode</th><th>Instruction</th><th>In Ruby</th><th>Cycles</th></tr>
+<tr><td><code>F3</code></td><td>DI</td><td><code>ime = false</code></td><td>4</td></tr>
+<tr><td><code>FB</code></td><td>EI</td><td><code>ime = true</code></td><td>4</td></tr>
+</table>
+<p><strong>IME</strong> is the "interrupt master enable" flag. Add it to your <code>Cpu</code> struct as <code>ime: bool</code>. (The real EI waits one instruction before taking effect. We'll handle that with interrupts.)</p>
+<p class="sidenote">From <a href="https://gbdev.io/pandocs/Serial_Data_Transfer_(Link_Cable).html">Pan Docs: serial data transfer</a> and the <a href="https://gbdev.io/gb-opcodes/optables/">opcode table</a>.</p>
+
+<h2>Check yourself</h2>
+<div data-quiz="rom"></div>
+<script>
+window.QUIZZES={rom:[
+ {q:"Where does a cartridge's program start running?",options:["<code>0000</code>","<code>0100</code>","<code>C000</code>","<code>8000</code>"],answer:1,why:"The boot program jumps there when it's done."},
+ {q:"The ROM writes <code>41</code> to <code>FF01</code>, then <code>81</code> to <code>FF02</code>. What should your emulator print?",options:["<code>81</code>","A newline","The letter A","Nothing yet"],answer:2,why:"41 is the code for 'A', and 81 in FF02 means \"send it\"."},
+ {q:"Why set <code>io[0x02]</code> back to 0 after printing?",options:["So the next step doesn't print it again","Because the ROM needs it to be 0","To clear the Z flag","Because FF02 is read-only"],answer:0,why:"Otherwise the check is still true on the next step."},
+ {q:"From Lesson 18: what does <code>CB 5A</code> do?",options:["RES 3, D","BIT 2, D","SET 3, D","BIT 3, D"],answer:3,why:"5A = 01 011 010: BIT, bit 3, register D."}
+]};
+</script>
+
+<h2>Your task</h2>
+<div class="task">
+<h3>Run a real ROM</h3>
+<ol>
+<li><strong>Get the ROM.</strong> Download <a href="https://github.com/retrio/gb-test-roms/raw/master/cpu_instrs/individual/06-ld%20r%2Cr.gb"><code>06-ld r,r.gb</code></a> (32 KB) and save it as <code>roms/06-ld.gb</code>, in a new <code>roms</code> folder at the top of the project, next to <code>code</code>. I've added <code>roms/</code> to <code>.gitignore</code>, so ROMs won't go to GitHub.</li>
+<li><strong>DI and EI.</strong> Save the test below as <code>code/tests/di_ei_test.odin</code>, add <code>ime: bool</code> to <code>Cpu</code> (the test won't compile until you do), and add the two cases. Run <code>di_ei_test</code>.</li>
+<li><strong>Write <code>code/main.odin</code></strong> in <code>package gb</code>, with a <code>main</code> proc that:
+  <ul>
+  <li>reads the file named by <code>os.args[1]</code> (the first thing after the program name), and stops with a message if it can't;</li>
+  <li>makes a <code>Bus</code> with that ROM, and a <code>Cpu</code> pointing at it;</li>
+  <li>sets PC to <code>0100</code> and SP to <code>FFFE</code>;</li>
+  <li>runs <code>step</code> 10 million times, printing serial output after each step.</li>
+  </ul></li>
+<li><strong>Run it</strong> from the <code>code</code> folder:
+<pre><code>odin run . -- ../roms/06-ld.gb</code></pre>
+Everything after <code>--</code> is passed to your program, so <code>os.args[1]</code> is the ROM's path.</li>
+</ol>
+<p class="sidenote">If it stops with <code>unimplemented opcode</code>, tell me which one: that's useful news, not failure. If it prints <code>Failed</code>, there's a bug in an instruction that passed my tests, and the ROM has found it.</p>
+</div>
+<pre><code>package tests
+import "core:testing"
+import gb ".."
+
+@(test)
+di_ei_test :: proc(t: ^testing.T) {
+	prog := [?]u8{0xFB, 0xF3} // EI, DI
+	b := gb.Bus{rom = prog[:]}
+	cpu := gb.Cpu{bus = &amp;b}
+	cyc := gb.step(&amp;cpu)
+	testing.expect(t, cpu.ime)
+	testing.expect_value(t, cyc, 4)
+	cyc = gb.step(&amp;cpu)
+	testing.expect(t, !cpu.ime)
+	testing.expect_value(t, cyc, 4)
+}</code></pre>
+<p>When it works, your terminal should show the ROM's name, then <strong>Passed</strong>. In my throwaway copy of your CPU, that takes about 285,000 steps, under a second.</p>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://gbdev.io/pandocs/Serial_Data_Transfer_(Link_Cable).html">Pan Docs: serial data transfer</a>. Read the descriptions of <code>FF01</code> and <code>FF02</code>, and find what the 81 means, bit by bit.</p>
+
+<div class="callout ask"><strong>Stuck or curious?</strong> Ask me anything, or say "check it" after any step. Next time: the other ten cpu_instrs ROMs, and whatever they find.</div>
+
+<nav class="course"><a href="0018-single-bits.html">← Lesson 18: single bits</a><a href="../reference/memory-map.html">Memory map</a><span>Lesson 20: all the CPU tests →</span></nav>
+</main></body></html>

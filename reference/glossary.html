@@ -4,6 +4,7 @@
 <table>
 <tr><th>Term</th><th>Meaning</th></tr>
 <tr><td>DMG</td><td>The original Game Boy (1989). Our target hardware.</td></tr>
+<tr><td>Serial port</td><td>The link cable socket. Test ROMs also print their results through it.</td></tr>
 <tr><td>SM83</td><td>The Game Boy's CPU core. It is Z80-like but not a Z80. Sometimes called "GBZ80" or "LR35902" (the name of the SoC).</td></tr>
 <tr><td>Register</td><td>A tiny storage slot inside the CPU. SM83 has eight 8-bit ones (A F B C D E H L) and two 16-bit ones (SP, PC).</td></tr>
 <tr><td>Register pair</td><td>Two 8-bit registers read as one 16-bit value: AF, BC, DE, HL. The first letter is the high byte.</td></tr>
@@ -33,6 +34,8 @@
 <tr><td>LDH</td><td>"Load high": moves A to or from <code>FF00–FFFF</code>, where the hardware registers and HRAM are.</td></tr>
 <tr><td>PUSH · POP</td><td>PUSH moves SP down by 2 and writes a 16-bit value there. POP reads it back and moves SP up by 2.</td></tr>
 <tr><td>Return address</td><td>The address of the instruction after a CALL. CALL pushes it, and RET pops it into PC.</td></tr>
+<tr><td>IME</td><td>Interrupt master enable: one flag in the CPU. DI clears it and EI sets it.</td></tr>
+<tr><td>ROM (cartridge)</td><td>The program bytes, mapped from <code>0000</code>. Execution starts at <code>0100</code>, after the boot program.</td></tr>
 <tr><td>Rotate</td><td>Move every bit one place left or right. The bit that falls off goes into C and, in RLCA and RRCA, wraps to the other end. In RLA and RRA, the old C fills the empty end.</td></tr>
 <tr><td>RST</td><td>"Restart": a one-byte CALL to one of eight fixed addresses, <code>00</code> to <code>38</code>.</td></tr>
 </table>

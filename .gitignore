@@ -1,1 +1,4 @@
 code/tests/tests
+roms/
+code/tests.bin
+.DS_Store

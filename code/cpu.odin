@@ -26,7 +26,8 @@ Flags :: bit_field u8 {
 Cpu :: struct { 
     r: Registers,
     bus: ^Bus, 
-    halted: bool 
+    halted: bool,
+    ime:    bool 
 }
 
 get_bc :: proc(r : ^Registers) -> u16 {
@@ -299,6 +300,11 @@ step :: proc(cpu: ^Cpu) -> int{
 
         case 0xCB:          cb_op:= fetch8(cpu) 
                             return step_cb(cpu, cb_op)
+
+        case 0xFB:          cpu.ime = true
+                            return 4
+        case 0xF3:          cpu.ime = false
+                            return 4
 
         case:               fmt.panicf("unimplemented opcode %02X at %04X", op_code, pc)
     }
@@ -651,15 +657,3 @@ set :: proc(v: u8, bit_num: u8) -> u8{
     mask := u8(1) << bit_num
     return v | mask 
 }
-
-
-// First, save the test file below as code/tests/bits_test.odin.
-// BIT, for 40–7F. Remember: no write-back, and 12 cycles with [HL]. Run cb_bit_test.
-
-// RES for 80–BF,
-// SET for C0–FF. 
-
-// Hint: here the procs need the bit number as well as the value, 
-// such as res(v: u8, n: u8) -> u8. 
-// RES and SET don't touch the flags, so they don't need cpu at all.
-
