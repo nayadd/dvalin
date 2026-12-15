@@ -1,0 +1,116 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Lesson 17 · Shifts and SWAP</title>
+<link rel="stylesheet" href="../assets/style.css"><script src="../assets/quiz.js"></script><script src="../assets/cb-drill.js"></script></head><body><main>
+<div class="kicker">Lesson 17 · Milestone: Tetris</div>
+<h1>Double, halve, swap</h1>
+<p class="lede">The next 32 CB instructions: three shifts and SWAP. Your <code>step_cb</code> already does the hard part, so each one is a small proc and a range. About 20 minutes.</p>
+
+<h2>Shifting: nothing wraps</h2>
+<p>You did the first one before the lesson. A shift is a rotation where the bit that falls off goes <em>only</em> into C, and something fixed comes in at the other end:</p>
+<pre><code>SLA   1000 0001  →  0000 0010    C = 1    a 0 comes in at the bottom
+SRL   1000 0001  →  0100 0000    C = 1    a 0 comes in at the top
+SRA   1000 0001  →  1100 0000    C = 1    bit 7 stays as it was</code></pre>
+<p>In Ruby terms, for a byte <code>v</code>:</p>
+<pre><code>sla:  (v &lt;&lt; 1) &amp; 0xFF      # doubles
+srl:   v &gt;&gt; 1              # halves
+sra:  (v &gt;&gt; 1) | (v &amp; 0x80)   # halves, keeping bit 7</code></pre>
+<p>Why keep bit 7? Read as a signed number, bit 7 is the sign. <code>1111 1100</code> is −4, and <code>SRA</code> gives <code>1111 1110</code>, −2: halved, still negative. <code>SRL</code> would give <code>0111 1110</code>, which is 126. So <strong>SRA</strong> is for signed numbers and <strong>SRL</strong> for unsigned ones. (A for "arithmetic", L for "logical".)</p>
+
+<h2>SWAP</h2>
+<p>SWAP exchanges the two hex digits of a byte:</p>
+<pre><code>SWAP  F1  →  1F</code></pre>
+<p>Its flags are simple: Z if the result is 0, and N, H <strong>and C</strong> all cleared. Nothing falls off, so C has nothing to hold.</p>
+
+<h2>The flags</h2>
+<table>
+<tr><th></th><th>Z</th><th>N</th><th>H</th><th>C</th></tr>
+<tr><td>SLA</td><td>result is 0</td><td>0</td><td>0</td><td>old bit 7</td></tr>
+<tr><td>SRA · SRL</td><td>result is 0</td><td>0</td><td>0</td><td>old bit 0</td></tr>
+<tr><td>SWAP</td><td>result is 0</td><td>0</td><td>0</td><td>0</td></tr>
+</table>
+<p>None of them uses the old C: only RL and RR do that. Cycles are the same as last lesson: 8, or 16 with <code>[HL]</code>.</p>
+<p class="sidenote">Flags and cycles are from the <a href="https://gbdev.io/gb-opcodes/optables/">opcode table</a>, and SRA's "bit 7 is unchanged" is from the RGBDS manual.</p>
+
+<h2>Where they go</h2>
+<table>
+<tr><th>Operation bits</th><th>Bytes</th><th>Instruction</th></tr>
+<tr><td><code>100</code></td><td><code>20–27</code></td><td>SLA r8</td></tr>
+<tr><td><code>101</code></td><td><code>28–2F</code></td><td>SRA r8</td></tr>
+<tr><td><code>110</code></td><td><code>30–37</code></td><td>SWAP r8</td></tr>
+<tr><td><code>111</code></td><td><code>38–3F</code></td><td>SRL r8</td></tr>
+</table>
+<p>Decode a few, now with all 64. Aim for four right in a row.</p>
+<div class="task" data-cb-drill="64"></div>
+
+<h2>Check yourself</h2>
+<div data-quiz="shift"></div>
+<script>
+window.QUIZZES={shift:[
+ {q:"B = <code>1111 1100</code> (−4). What is B after <code>SRA B</code>?",options:["<code>0111 1110</code>","<code>1111 1110</code>","<code>1111 1000</code>","<code>0111 1100</code>"],answer:1,why:"Halved, and bit 7 stays 1: −2."},
+ {q:"A = <code>3C</code>. What is A after <code>SWAP A</code>?",options:["<code>C3</code>","<code>3C</code>","<code>00</code>","<code>CC</code>"],answer:0,why:"The two hex digits change places."},
+ {q:"C is on, and E = <code>0000 0001</code>. Which flags are on after <code>SRL E</code>?",options:["Only C","Only Z","Z and C","None"],answer:2,why:"E becomes 00, so Z. The 1 that fell off goes into C."},
+ {q:"From Lesson 16: what does <code>CB 0B</code> do?",options:["RLC E","RL E","RR D","RRC E"],answer:3,why:"0B = 00 001 011: operation 1 is RRC, register 3 is E."}
+]};
+</script>
+
+<h2>Your task</h2>
+<div class="task">
+<h3>Extend <code>cpu.odin</code></h3>
+<ol>
+<li><strong>First</strong>, save the test file below as <code>code/tests/shift_test.odin</code>. It uses <code>check_cb</code> from last lesson's <code>cb_test.odin</code>.</li>
+<li><code>sla(cpu: ^Cpu, v: u8) -&gt; u8</code> and its range. Run <code>cb_sla_test</code>.</li>
+<li><code>sra</code>, <code>swap</code> and <code>srl</code>, and their ranges. Run the rest.</li>
+</ol>
+<p class="sidenote">Hint: for SWAP, you need the low digit moved up and the high digit moved down. Each takes one shift by 4.</p>
+</div>
+<pre><code>package tests
+import "core:testing"
+import gb ".."
+
+@(test)
+cb_sla_test :: proc(t: ^testing.T) {
+	check_cb(t, 0x20, 0b1000_0001, 0, 0b0000_0010, 0x10) // C
+	check_cb(t, 0x20, 0b1000_0000, 0, 0b0000_0000, 0x90) // Z and C
+	check_cb(t, 0x20, 0b0000_0001, 1, 0b0000_0010, 0x00) // the old C is not used
+}
+
+@(test)
+cb_sra_test :: proc(t: ^testing.T) {
+	check_cb(t, 0x28, 0b1000_0001, 0, 0b1100_0000, 0x10) // bit 7 stays, C
+	check_cb(t, 0x28, 0b0000_0010, 1, 0b0000_0001, 0x00) // the old C is not used
+	check_cb(t, 0x28, 0b0000_0001, 0, 0b0000_0000, 0x90) // Z and C
+}
+
+@(test)
+cb_swap_test :: proc(t: ^testing.T) {
+	check_cb(t, 0x30, 0xF1, 1, 0x1F, 0x00) // C is cleared
+	check_cb(t, 0x30, 0x00, 0, 0x00, 0x80) // Z
+}
+
+@(test)
+cb_srl_test :: proc(t: ^testing.T) {
+	check_cb(t, 0x38, 0b1000_0001, 0, 0b0100_0000, 0x10) // a 0 comes in, C
+	check_cb(t, 0x38, 0b0000_0001, 0, 0b0000_0000, 0x90) // Z and C
+	check_cb(t, 0x38, 0b1000_0000, 1, 0b0100_0000, 0x00) // the old C is not used
+}
+
+@(test)
+halve_de_test :: proc(t: ^testing.T) {
+	prog := [?]u8{
+		0x11, 0x02, 0x81, // LD DE, 8102
+		0xCB, 0x3A,       // SRL D: D halves, its bottom bit goes to C
+		0xCB, 0x1B,       // RR E:  E halves, with D's bit at the top
+	}
+	b: gb.Bus
+	cpu, cyc := run(&amp;b, prog[:], 3)
+	testing.expect_value(t, gb.get_de(&amp;cpu.r), 0x8102 / 2)
+	testing.expect_value(t, cyc, 12 + 8 + 8)
+}</code></pre>
+<p><code>halve_de_test</code> is last lesson's doubling in reverse: it halves a 16-bit number. At the end, <code>odin test tests</code> should show 83 passing tests, and 64 of the 256 CB instructions will be done.</p>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://rgbds.gbdev.io/docs/gbz80.7">RGBDS: CPU instruction reference</a>. Compare the little diagrams for <code>SRA r8</code> and <code>SRL r8</code>: the only difference is where bit 7 comes from.</p>
+
+<div class="callout ask"><strong>Stuck or curious?</strong> Ask me anything, or say "check it" after any step. Next time: BIT, RES and SET, the last 192 CB instructions, which test and change single bits.</div>
+
+<nav class="course"><a href="0016-the-cb-prefix.html">← Lesson 16: the CB prefix</a><a href="../reference/opcode-decoding.html">Decoding sheet</a><span>Lesson 18: single bits →</span></nav>
+</main></body></html>

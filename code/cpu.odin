@@ -572,11 +572,64 @@ step_cb :: proc(cpu: ^Cpu, op: u8) -> int{
     reg := get_r8(cpu, idx)
 
     switch op{
-        case 0x00..=0x07:  set_r8(cpu, idx, rlc(cpu, reg))
-        case 0x08..=0x0F:  set_r8(cpu, idx, rrc(cpu, reg))
-        case 0x10..=0x17:  set_r8(cpu, idx, rl(cpu, reg))
-        case 0x18..=0x1F:  set_r8(cpu, idx, rr(cpu, reg))
+        case 0x00..=0x07:   set_r8(cpu, idx, rlc(cpu, reg))
+        case 0x08..=0x0F:   set_r8(cpu, idx, rrc(cpu, reg))
+        case 0x10..=0x17:   set_r8(cpu, idx, rl(cpu, reg))
+        case 0x18..=0x1F:   set_r8(cpu, idx, rr(cpu, reg))
+        case 0x20..=0x27:   set_r8(cpu, idx, sla(cpu, reg))
+        case 0x28..=0x2F:   set_r8(cpu, idx, sra(cpu, reg))
+        case 0x38..=0x3F:   set_r8(cpu, idx, srl(cpu, reg))
+        case 0x30..=0x37:   set_r8(cpu, idx, swap(cpu, reg))
         case: fmt.panicf("unknown operation %02x", op)
     }
     return 16 if idx ==6 else 8
 }
+
+sla :: proc(cpu: ^Cpu, v: u8) -> u8{
+    bit7:= v >> 7
+    new_v := (v << 1) & 0xFF
+    cpu.r.f.c = true if bit7 == 1 else false
+    cpu.r.f.z = true if new_v == 0 else false
+    cpu.r.f.h = false
+    cpu.r.f.n = false
+    
+    return new_v
+}
+
+srl :: proc(cpu: ^Cpu, v: u8) -> u8{
+    old_c := u8(cpu.r.f.c)
+    bit0:= v & 0x01   
+    new_v := (v >> 1)
+    cpu.r.f.c = true if bit0 == 1 else false
+    cpu.r.f.z = true if new_v == 0 else false
+    cpu.r.f.h = false
+    cpu.r.f.n = false
+    
+    return new_v
+
+}
+
+sra :: proc(cpu: ^Cpu, v: u8) -> u8{
+    bit0:= v & 0x01   
+    new_v := (v >> 1) | (v & 0x80)
+    cpu.r.f.c = true if bit0 == 1 else false
+    cpu.r.f.z = true if new_v == 0 else false
+    cpu.r.f.h = false
+    cpu.r.f.n = false
+    
+    return new_v
+}
+
+swap :: proc(cpu: ^Cpu, v: u8) -> u8{
+    new_v := v << 4 | v >> 4
+    cpu.r.f.c = false
+    cpu.r.f.z = true if new_v == 0 else false
+    cpu.r.f.h = false
+    cpu.r.f.n = false
+    
+    return new_v
+}
+
+
+// v << 4   →  10    the low digit moves up (the high one falls off)
+// v >> 4   →  0F    the high digit moves down
