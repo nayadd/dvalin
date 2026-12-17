@@ -1,0 +1,141 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Lesson 26 · LY and VBlank</title>
+<link rel="stylesheet" href="../assets/style.css"><script src="../assets/quiz.js"></script></head><body><main>
+<div class="kicker">Lesson 26 · Milestone: Tetris</div>
+<h1>The heartbeat</h1>
+<p class="lede">Games run in time with the screen: draw, wait for VBlank, update, repeat. Today you add the line counter and the interrupt that make that work. About 25 minutes.</p>
+
+<h2>LY: which line is being drawn</h2>
+<p>The screen is drawn one line at a time, from top to bottom. The register <strong>LY</strong>, at <code>FF44</code>, holds the number of the current line. As you said in the warm-up, it's <code>timer_tick</code> with different numbers:</p>
+<table>
+<tr><th>LY</th><th>What's happening</th></tr>
+<tr><td>0–143</td><td>drawing the 144 visible lines</td></tr>
+<tr><td>144–153</td><td><strong>VBlank</strong>: ten lines of rest, with nothing being drawn</td></tr>
+<tr><td>after 153</td><td>back to 0, for the next frame</td></tr>
+</table>
+<p>Each line takes 456 cycles. In Ruby, with a running total on the bus, like <code>div_cycles</code>:</p>
+<pre><code>ly_cycles += cycles
+while ly_cycles &gt;= 456
+  ly_cycles -= 456
+  ly += 1
+  ly = 0 if ly == 154
+  request_vblank if ly == 144
+end</code></pre>
+
+<h2>VBlank: interrupt bit 0</h2>
+<p>When LY becomes 144, the PPU sets <strong>bit 0 of IF</strong>. Your <code>handle_interrupts</code> already does the rest, and jumps to <code>0040</code>. As with the timer, set that bit and leave the others alone.</p>
+<p>Most games are built around this moment. The main program sleeps with <code>HALT</code>, VBlank wakes it, the game updates the screen while nothing is being drawn, and then it sleeps again. That's one frame. Without VBlank, such a game would sleep forever.</p>
+
+<h2>Two special cases</h2>
+<ul>
+<li><strong>The screen can be off.</strong> LCDC bit 7 is its power switch. While it's 0, LY stays at 0, <code>ly_cycles</code> stays at 0, and there's no VBlank. So check that first, and return early, as you did when TIMA is off.</li>
+<li><strong>LY is read-only.</strong> When a game writes to <code>FF44</code>, nothing happens. That's an empty case in <code>bus_write</code>, above the I/O range, next to your DIV case.</li>
+</ul>
+<p class="sidenote">From Pan Docs: <a href="https://gbdev.io/pandocs/STAT.html">LCD status registers</a> and <a href="https://gbdev.io/pandocs/Interrupt_Sources.html">interrupt sources</a>. On the real hardware, line 153 has a small quirk that we're skipping.</p>
+
+<h2>Check yourself</h2>
+<div data-quiz="ly"></div>
+<script>
+window.QUIZZES={ly:[
+ {q:"LY is 143, and 456 more cycles go by. What happens?",options:["LY goes back to 0","LY becomes 144, and VBlank is requested","LY becomes 144, and nothing else happens","The screen turns off"],answer:1,why:"144 is the first line after the visible ones, so that's where VBlank starts."},
+ {q:"How long does VBlank last?",options:["456 cycles","70224 cycles","144 lines","4560 cycles"],answer:3,why:"Ten lines, 144 to 153, of 456 cycles each."},
+ {q:"IF is <code>0x04</code> when VBlank starts. What should IF be afterwards?",options:["<code>0x05</code>","<code>0x01</code>","<code>0x00</code>","<code>0x04</code>"],answer:0,why:"Bit 0 is set, and the timer's bit 2 is still waiting. That's why you use |= and not =."},
+ {q:"From Lesson 25: what does <code>rl.EndDrawing()</code> do, besides showing the picture?",options:["Closes the window","Runs the CPU","Waits for the next frame, and reads the keyboard","Clears VRAM"],answer:2,why:"Without it the window can't react to Esc or the close button."}
+]};
+</script>
+
+<h2>Your task</h2>
+<div class="task">
+<h3>Make the screen tick</h3>
+<ol>
+<li>First, save the tests below as <code>code/tests/ly_test.odin</code>.</li>
+<li><strong>Change one older test.</strong> In <code>tests/bus_test.odin</code>, <code>regions_round_trip</code> writes to <code>0xFF44</code> and expects to read the same value back. That was fine in Lesson 2, but LY is now read-only. Change it to <code>0xFF42</code> (SCY), which is ordinary storage.</li>
+<li>Add <code>ly_cycles: int</code> to <code>Bus</code>, and <code>LY :: 0x44</code> to your constants.</li>
+<li>In <code>ppu.odin</code>, write <code>ppu_tick :: proc(b: ^Bus, cycles: int)</code>. Start with <code>ly_counts_test</code>, then <code>vblank_test</code>, then <code>lcd_off_test</code>.</li>
+<li>Add the empty <code>0xFF44</code> case to <code>bus_write</code>, for <code>ly_read_only_test</code>.</li>
+<li>In <code>run_frame</code>, call <code>ppu_tick</code> right after <code>timer_tick</code>. Then <code>tiny_game_test</code> should pass.</li>
+</ol>
+<p class="sidenote">Hint: once LY is 144 it stays there for 456 cycles, but VBlank must be requested only once. So the check belongs inside the loop, just after LY changes.</p>
+</div>
+<pre><code>package tests
+import "core:testing"
+import gb ".."
+
+LY :: 0x44
+
+@(test)
+ly_counts_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	b.io[LCDC] = 0x80                       // the screen is on
+	gb.ppu_tick(&amp;b, 455)
+	testing.expect_value(t, b.io[LY], 0)    // not yet
+	gb.ppu_tick(&amp;b, 1)
+	testing.expect_value(t, b.io[LY], 1)    // every 456 cycles
+	gb.ppu_tick(&amp;b, 456 * 152)
+	testing.expect_value(t, b.io[LY], 153)  // the last line
+	gb.ppu_tick(&amp;b, 456)
+	testing.expect_value(t, b.io[LY], 0)    // back to the top
+}
+
+@(test)
+vblank_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	b.io[LCDC] = 0x80
+	b.io[0x0F] = 0x04                       // the timer is already waiting
+	gb.ppu_tick(&amp;b, 456 * 143)
+	testing.expect_value(t, b.io[0x0F], 0x04)  // line 143 is still visible
+	gb.ppu_tick(&amp;b, 456)
+	testing.expect_value(t, b.io[0x0F], 0x05)  // line 144: VBlank requested, timer kept
+	b.io[0x0F] = 0
+	gb.ppu_tick(&amp;b, 456)
+	testing.expect_value(t, b.io[0x0F], 0)     // line 145: only once per frame
+}
+
+@(test)
+lcd_off_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	b.io[LCDC] = 0x80
+	gb.ppu_tick(&amp;b, 456 * 10 + 400)
+	b.io[LCDC] = 0x00                       // the game turns the screen off
+	gb.ppu_tick(&amp;b, 4)
+	testing.expect_value(t, b.io[LY], 0)    // LY goes back to 0 and stays there
+	gb.ppu_tick(&amp;b, 456 * 200)
+	testing.expect_value(t, b.io[LY], 0)
+	testing.expect_value(t, b.io[0x0F], 0)  // and there's no VBlank
+	b.io[LCDC] = 0x80
+	gb.ppu_tick(&amp;b, 455)
+	testing.expect_value(t, b.io[LY], 0)    // line 0 starts from the beginning
+}
+
+@(test)
+ly_read_only_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	b.io[LY] = 42
+	gb.bus_write(&amp;b, 0xFF44, 7)
+	testing.expect_value(t, gb.bus_read(&amp;b, 0xFF44), 42)
+}
+
+// A tiny game: sleep until VBlank, and scroll the background by one line in the handler.
+@(test)
+tiny_game_test :: proc(t: ^testing.T) {
+	prog: [0x50]u8
+	main_loop := [?]u8{0xFB, 0x76, 0x18, 0xFD}        // EI, then HALT, then JR back to HALT
+	handler := [?]u8{0x21, 0x42, 0xFF, 0x34, 0xD9}    // LD HL, FF42, INC [HL], RETI
+	copy(prog[0x00:], main_loop[:])
+	copy(prog[0x40:], handler[:])
+	b := gb.Bus{rom = prog[:], ie = 0x01}
+	b.io[LCDC] = 0x80
+	cpu := gb.Cpu{bus = &amp;b}
+	cpu.r.sp = 0xFFFE
+	for _ in 0..&lt;3 do gb.run_frame(&amp;cpu)
+	testing.expect_value(t, b.io[SCY], 3)   // three frames, three VBlanks
+}</code></pre>
+<p>The last test is worth reading. It's a complete game in 9 bytes: the main program sleeps, and the VBlank handler scrolls the background by one line. After three frames it has scrolled by three lines. Your CPU, interrupts, HALT, bus and screen timing all have to work together for that.</p>
+<p>All 113 tests should pass, and ROMs 02 and 06 should still print Passed.</p>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://gbdev.io/pandocs/Rendering.html">Pan Docs: Rendering</a>. Look at the diagram of a frame, and find the 144 lines and the 10 lines of VBlank.</p>
+
+<div class="callout ask"><strong>Stuck or curious?</strong> Ask me anything, or say "check it" after any step. Next time: sprites, the moving objects on top of the background.</div>
+
+<nav class="course"><a href="0025-a-real-window.html">← Lesson 25: a real window</a><a href="../reference/glossary.html">Glossary</a><span>Lesson 27: sprites →</span></nav>
+</main></body></html>

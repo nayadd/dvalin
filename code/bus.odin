@@ -4,18 +4,20 @@ DIV  :: 0x04
 TIMA :: 0x05
 TMA  :: 0x06
 TAC  :: 0x07
+LY   :: 0x44
 
 Bus :: struct{
-    rom: []u8,
-    vram: [0x2000]u8, //8kb
-    eram: [0x2000]u8, //8kb
-    wram: [0x2000]u8, //8kb
-    oam: [0xA0]u8, //160b
-    io: [0x80]u8, //128b 
-    hram: [0x7F]u8, //127b
-    ie: u8, //1b,
-    div_cycles:  int,   // cycles not yet turned into a DIV tick
-    tima_cycles: int,   // cycles not yet turned into a TIMA tick
+    rom:         []u8,
+    vram:        [0x2000]u8, //8kb
+    eram:        [0x2000]u8, //8kb
+    wram:        [0x2000]u8, //8kb
+    oam:         [0xA0]u8,   //160b
+    io:          [0x80]u8,   //128b 
+    hram:        [0x7F]u8,   //127b
+    ie:          u8,         //1b,
+    div_cycles:  int,        // cycles not yet turned into a DIV tick
+    tima_cycles: int,        // cycles not yet turned into a TIMA tick
+    ly_cycles:   int
 }
 
 bus_read :: proc(b: ^Bus, addr: u16) -> u8 {
@@ -41,10 +43,11 @@ bus_write :: proc(b: ^Bus, addr: u16, v:u8) {
         case 0x8000..=0x9FFF: b.vram[addr - 0x8000] = v
         case 0xA000..=0xBFFF: b.eram[addr - 0xA000] = v
         case 0xC000..=0xDFFF: b.wram[addr - 0xC000] = v
-        case 0xE000..=0xFDFF: b.wram[addr - 0xE000] = v 
+        case 0xE000..=0xFDFF: b.wram[addr - 0xE000] = v       
         case 0xFE00..=0xFE9F: b.oam[addr - 0xFE00] = v
         case 0xFF04:          b.io[DIV] = 0
                               b.div_cycles = 0
+        case 0xFF44:    
         case 0xFF00..=0xFF7F: b.io[addr - 0xFF00] = v
         case 0xFF80..=0xFFFE: b.hram[addr - 0xFF80] = v
         case 0xFFFF: b.ie = v
@@ -85,17 +88,3 @@ timer_tick :: proc(b: ^Bus, cycles: int){
         }
     }
 }
-
-
-// return if tac & 0x04 == 0          # TIMA is off
-// period = [1024, 16, 64, 256][tac & 3]
-// tima_cycles += cycles
-// while tima_cycles >= period
-//   tima_cycles -= period
-//   if tima == 0xFF
-//     tima = tma
-//     if_reg |= 0x04                 # request the timer interrupt
-//   else
-//     tima += 1
-//   end
-// end

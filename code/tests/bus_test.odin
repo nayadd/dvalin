@@ -33,7 +33,7 @@ little_endian :: proc(t: ^testing.T) {
 @(test)
 regions_round_trip :: proc(t: ^testing.T) {
 	b: gb.Bus
-	addrs := [?]u16{0x8000, 0x9FFF, 0xA123, 0xDFFF, 0xFE00, 0xFF44, 0xFFFE, 0xFFFF}
+	addrs := [?]u16{0x8000, 0x9FFF, 0xA123, 0xDFFF, 0xFE00, 0xFF42, 0xFFFE, 0xFFFF}
 	for a, i in addrs {
 		gb.bus_write(&b, a, u8(i + 1))
 		testing.expect_value(t, gb.bus_read(&b, a), u8(i + 1))

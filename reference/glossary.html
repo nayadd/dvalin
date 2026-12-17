@@ -40,6 +40,8 @@
 <tr><td>Background map</td><td>32 × 32 tile numbers, one byte each, at <code>9800</code> or <code>9C00</code> (LCDC bit 3). The screen shows 160 × 144 of its 256 × 256 pixels, from (SCX, SCY).</td></tr>
 <tr><td>LCDC</td><td>LCD control, at <code>FF40</code>. Bit 3: which map. Bit 4: tiles from <code>8000</code> (1) or the 8800 method (0), where tiles 0 to 127 are at <code>9000</code>.</td></tr>
 <tr><td>Frame</td><td>One complete redraw of the screen: 154 lines of 456 cycles, 70224 in all, about 59.7 times a second.</td></tr>
+<tr><td>LY</td><td>The line being drawn, 0 to 153, at <code>FF44</code>. Goes up every 456 cycles. Read-only, and 0 while the screen is off.</td></tr>
+<tr><td>VBlank</td><td>Lines 144 to 153, when nothing is being drawn. Requests interrupt bit 0 as it starts, and games update the screen then.</td></tr>
 <tr><td>PPU</td><td>Picture processing unit: the screen hardware.</td></tr>
 <tr><td>IE, IF</td><td>Interrupt enable (<code>FFFF</code>, set by the game) and interrupt flag (<code>FF0F</code>, set by hardware): one bit per interrupt. Handlers are at <code>0x40 + bit * 8</code>.</td></tr>
 <tr><td>IME</td><td>Interrupt master enable: one flag in the CPU. DI clears it and EI sets it.</td></tr>

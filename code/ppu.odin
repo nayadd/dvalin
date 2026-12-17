@@ -66,8 +66,22 @@ draw_screen :: proc(b: ^Bus) {
     }
     for y in 0..<SCREEN_H{
         for x in 0..<SCREEN_W{
-            rl.DrawRectangle(i32(x * SCALE),i32(y * SCALE), 4, 4, colors[bg_pixel(b, u8(x), u8(y))])
+            rl.DrawRectangle(i32(x * SCALE),i32(y * SCALE), SCALE, SCALE, colors[bg_pixel(b, u8(x), u8(y))])
         }
     }
 }
 
+ppu_tick :: proc(b: ^Bus, cycles: int){
+    if (b.io[LCDC] & 0x80 == 0) {
+        b.io[LY] = 0
+        b.ly_cycles = 0 
+        return
+    }
+    b.ly_cycles += cycles
+    for b.ly_cycles >= 456{
+        b.ly_cycles -= 456
+        b.io[LY] +=1
+        if b.io[LY] == 154 { b.io[LY] = 0 }
+        if b.io[LY] == 144 { b.io[0x0F] |= 1}
+    }
+}

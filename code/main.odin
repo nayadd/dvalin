@@ -24,7 +24,7 @@ main :: proc() {
         cpu.r.pc = 0x0100
         cpu.r.sp = 0xFFFE
 
-        rl.InitWindow(160 * 4, 144 * 4, "gbOdin")
+        rl.InitWindow(160 * SCALE, 144 * SCALE, "gbOdin")
         defer rl.CloseWindow()
 
         rl.SetTargetFPS(60)
@@ -46,6 +46,7 @@ run_frame :: proc(cpu: ^Cpu) -> int{
     for cycles < 70224{
         c := step(cpu)
         timer_tick(cpu.bus, c)
+        ppu_tick(cpu.bus, c)
         cycles += c
         if cpu.bus.io[0x02] == 0x81 {
             fmt.print(rune(cpu.bus.io[0x01]))

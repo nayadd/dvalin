@@ -7,4 +7,5 @@
 - When introducing an instruction, show it first as a Ruby-like assignment (`mem[addr] = a`), then the opcode table. One step at a time: too many tables at once was confusing in Lesson 9.
 - At the end of each lesson (all its tests pass), offer to commit and push to the git repo. Always ask first; never commit or push without a yes for that lesson.
 - No Claude co-author line (or other attribution) in commit messages for this repo.
+- Keep the README current with each lesson commit: the status table, and a new screenshot (in `assets/`) whenever the emulator shows something visibly new.
 - Name test procs with a `_test` suffix (e.g. `rlca_test`), so they never clash with the user's own procs.

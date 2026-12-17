@@ -2,6 +2,10 @@
 
 A Game Boy (DMG) emulator written in [Odin](https://odin-lang.org), built from scratch as a way to learn Odin and low-level programming.
 
+<img src="assets/lesson-25-window.png" alt="The emulator window showing a CPU test ROM: 06-ld r,r, Passed" width="320">
+
+*Blargg's `06-ld r,r` CPU test, running in the emulator.*
+
 ## Status
 
 Work in progress. The CPU is complete and passes all of Blargg's CPU tests; graphics, input and sound come next.
@@ -15,7 +19,7 @@ Work in progress. The CPU is complete and passes all of Blargg's CPU tests; grap
 | Blargg's `cpu_instrs` test ROMs | all 11 pass |
 | Interrupts and HALT | done |
 | Timer | done |
-| Graphics (PPU) | started: the background renders in a window |
+| Graphics (PPU) | started: background rendering, line counter (LY) and VBlank |
 | Joypad input | not started |
 | Cartridge banking (MBC1/3/5) | not started |
 | Sound (APU) | not started |
