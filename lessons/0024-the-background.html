@@ -1,0 +1,141 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Lesson 24 · The background</title>
+<link rel="stylesheet" href="../assets/style.css"><script src="../assets/quiz.js"></script></head><body><main>
+<div class="kicker">Lesson 24 · Milestone: Tetris</div>
+<h1>The whole screen</h1>
+<p class="lede">From one tile to the whole screen: for any pixel, find which tile it's in and which pixel of that tile to show. At the end, your terminal shows exactly what a Game Boy would. About 30 minutes.</p>
+
+<h2>From screen pixel to tile pixel</h2>
+<p>As you worked out in the warm-up, the background map is 32 × 32 tiles, one byte each: 256 × 256 pixels. The screen shows a 160 × 144 view of it, starting at the point (SCX, SCY). For a screen pixel (x, y), in Ruby:</p>
+<pre><code>px = (x + scx) % 256          # where we are on the 256 × 256 map
+py = (y + scy) % 256
+
+entry = (py / 8) * 32 + (px / 8)   # which map byte: row, then column
+tile  = map[entry]                 # the tile's number
+
+tile_pixel(tile, px % 8, py % 8)   # which pixel inside that tile</code></pre>
+<p>Two things work in your favour in Odin. A <code>u8</code> wraps at 256 by itself, so <code>x + scx</code> needs no <code>% 256</code>: for once, wrapping is exactly what you want. And <code>/</code> on integers drops the remainder, as in Ruby.</p>
+<p>But <code>entry</code> goes up to 1023, so it doesn't fit in a <code>u8</code>. Widen before you multiply, as with <code>tile_pixel</code>.</p>
+
+<h2>LCDC picks where things are</h2>
+<p><strong>LCDC</strong>, at <code>FF40</code>, is the screen's control register. Two of its bits matter today:</p>
+<table>
+<tr><th>Bit</th><th>0</th><th>1</th></tr>
+<tr><td>3: which map</td><td><code>9800</code></td><td><code>9C00</code></td></tr>
+<tr><td>4: where tiles are</td><td>the 8800 method</td><td><code>8000</code>, as in Lesson 23</td></tr>
+</table>
+<p><strong>The 8800 method</strong> numbers tiles differently. Tiles 128–255 are where they always are, at <code>8800</code>. But tiles 0–127 come from <code>9000</code> onwards, not <code>8000</code>. <code>9000</code> is 256 tiles after <code>8000</code>, so:</p>
+<pre><code>tile += 256 if bit 4 is off and tile &lt; 128</code></pre>
+<p>That gives tile numbers up to 383, which don't fit in a <code>u8</code>. So change <code>tile_pixel</code>'s <code>tile</code> parameter to <code>int</code>. VRAM holds 384 tiles, and this is the way to reach them all.</p>
+<p class="sidenote">From Pan Docs: <a href="https://gbdev.io/pandocs/Tile_Maps.html">tile maps</a>, <a href="https://gbdev.io/pandocs/LCDC.html">LCDC</a> and <a href="https://gbdev.io/pandocs/Scrolling.html">scrolling</a>.</p>
+
+<h2>Check yourself</h2>
+<div data-quiz="bg"></div>
+<script>
+window.QUIZZES={bg:[
+ {q:"SCX = SCY = 0. Which map byte does screen pixel (20, 10) use?",options:["Entry 20","Entry 34","Entry 42","Entry 330"],answer:1,why:"Row 10 / 8 = 1, column 20 / 8 = 2: 1 × 32 + 2 = 34."},
+ {q:"LCDC = <code>0x91</code>. Where's the map, and where are the tiles?",options:["9800, and tiles from 8000","9C00, and tiles from 8000","9800, with the 8800 method","9C00, with the 8800 method"],answer:0,why:"0x91 = 1001 0001: bit 3 is 0 (9800) and bit 4 is 1 (8000)."},
+ {q:"With the 8800 method, where is tile 2?",options:["<code>8020</code>","<code>8820</code>","<code>9020</code>","<code>9002</code>"],answer:2,why:"Tiles 0–127 start at 9000: 9000 + 2 × 16 = 9020."},
+ {q:"From Lesson 23: row bytes <code>40 C0</code>. What's the shade of pixel 1?",options:["0","1","2","3"],answer:3,why:"Pixel 1 is bit 6, which is set in both 40 and C0."}
+]};
+</script>
+
+<h2>Your task</h2>
+<div class="task">
+<h3>Render the background</h3>
+<ol>
+<li>First, save the tests below as <code>code/tests/background_test.odin</code>. They use <code>put_tile</code> from your tile tests.</li>
+<li>Change <code>tile_pixel</code> so <code>tile</code> is an <code>int</code>. <code>print_tile</code> will need <code>int(tile)</code> where it calls it, or an <code>int</code> parameter too. Run the tests: all 102 should still pass.</li>
+<li>In <code>ppu.odin</code>, write <code>bg_pixel :: proc(b: ^Bus, x, y: u8) -&gt; u8</code>. Start with the <code>9800</code> map and no scrolling, and run <code>bg_map_test</code>. Then add scrolling, the second map, and the 8800 method, one test at a time.</li>
+<li>Write <code>print_screen :: proc(b: ^Bus)</code>: like <code>print_tile</code>, but 160 × 144 pixels using <code>bg_pixel</code>. In <code>main</code>, call it in place of <code>print_tile</code>.</li>
+</ol>
+</div>
+<pre><code>package tests
+import "core:testing"
+import gb ".."
+
+LCDC :: 0x40
+SCY  :: 0x42
+SCX  :: 0x43
+
+@(test)
+bg_map_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	b.io[LCDC] = 0x91                      // map at 9800, tiles from 8000
+	put_tile(&amp;b, 0x8050)                   // the example tile is tile 5
+	gb.bus_write(&amp;b, 0x9822, 5)            // map row 1, column 2 says "tile 5"
+	testing.expect_value(t, gb.bg_pixel(&amp;b, 16 + 1, 8 + 0), 2)  // pixel (1, 0) of the tile
+	testing.expect_value(t, gb.bg_pixel(&amp;b, 16 + 3, 8 + 7), 3)  // pixel (3, 7)
+	testing.expect_value(t, gb.bg_pixel(&amp;b, 1, 0), 0)           // row 0, column 0: tile 0, empty
+}
+
+@(test)
+bg_second_map_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	b.io[LCDC] = 0x99                      // bit 3 on: map at 9C00
+	put_tile(&amp;b, 0x8050)
+	gb.bus_write(&amp;b, 0x9C00, 5)
+	testing.expect_value(t, gb.bg_pixel(&amp;b, 1, 0), 2)
+}
+
+@(test)
+bg_scroll_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	b.io[LCDC] = 0x91
+	put_tile(&amp;b, 0x8050)
+	gb.bus_write(&amp;b, 0x9822, 5)
+	b.io[SCX] = 16
+	b.io[SCY] = 8
+	testing.expect_value(t, gb.bg_pixel(&amp;b, 1, 0), 2)  // the view moved: tile 5 is at the top left
+}
+
+@(test)
+bg_wraps_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	b.io[LCDC] = 0x91
+	put_tile(&amp;b, 0x8050)
+	gb.bus_write(&amp;b, 0x981F, 5)            // row 0, column 31: the right edge of the map
+	gb.bus_write(&amp;b, 0x9800, 5)            // row 0, column 0: the left edge
+	b.io[SCX] = 248                        // the view starts 8 pixels before the right edge
+	testing.expect_value(t, gb.bg_pixel(&amp;b, 1, 0), 2)      // 248 + 1: column 31
+	testing.expect_value(t, gb.bg_pixel(&amp;b, 8 + 1, 0), 2)  // 248 + 9 = 257: wraps to column 0
+}
+
+@(test)
+bg_signed_tiles_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	b.io[LCDC] = 0x81                      // bit 4 off: the 8800 method
+	put_tile(&amp;b, 0x9050)                   // tile 5 now lives at 9000 + 5 * 16
+	put_tile(&amp;b, 0x8800)                   // and tile 128 at 8800
+	gb.bus_write(&amp;b, 0x9800, 5)
+	gb.bus_write(&amp;b, 0x9801, 128)
+	testing.expect_value(t, gb.bg_pixel(&amp;b, 1, 0), 2)
+	testing.expect_value(t, gb.bg_pixel(&amp;b, 8 + 1, 0), 2)
+}</code></pre>
+
+<h2>The payoff</h2>
+<p>Run ROM 06, and widen your terminal: the screen is 160 characters wide. In my throwaway copy of your code, the bottom of the screen looked like this:</p>
+<pre><code> ####    ####            ###        ##
+##  ##  ##                ##        ##
+## ###  ##                ##     #####          #####           #####
+### ##  #####   ######    ##    ##  ##          ##  ##          ##  ##
+##  ##  ##  ##            ##    ##  ##          ##              ##
+##  ##  ##  ##            ##    ##  ##          ##       ##     ##
+ ####    ####            ####    #####          ##       ##     ##
+                                                         ##
+
+#####                                       ##
+##  ##                                      ##
+##  ##   ####    #####   #####   ####    #####
+#####       ##  ##      ##      ##  ##  ##  ##
+##       #####   ####    ####   ######  ##  ##
+##      ##  ##      ##      ##  ##      ##  ##
+##       #####  #####   #####    ####    #####</code></pre>
+<p>That's the test result, drawn the way a Game Boy screen would show it. The ROM scrolls its text upwards as it prints, using SCY, so your scrolling code is part of this picture.</p>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://gbdev.io/pandocs/LCDC.html">Pan Docs: LCDC</a>. Skim all eight bits: you've done 3 and 4, and the others are coming.</p>
+
+<div class="callout ask"><strong>Stuck or curious?</strong> Ask me anything, or say "check it" after any step. Next time: drawing in a real window instead of the terminal.</div>
+
+<nav class="course"><a href="0023-tiles.html">← Lesson 23: tiles</a><a href="../reference/memory-map.html">Memory map</a><span>Lesson 25: a real window →</span></nav>
+</main></body></html>
