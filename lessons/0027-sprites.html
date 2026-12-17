@@ -1,0 +1,199 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Lesson 27 · Sprites</title>
+<link rel="stylesheet" href="../assets/style.css"><script src="../assets/quiz.js"></script></head><body><main>
+<div class="kicker">Lesson 27 · Milestone: Tetris</div>
+<h1>Things that move</h1>
+<p class="lede">The background can only scroll as a whole. Anything that moves on its own, like a falling Tetris piece, is made of sprites. Today you draw them on top of the background. About 30 minutes.</p>
+
+<h2>Warm-up: one bit at a time</h2>
+<p>Each sprite keeps its settings in single bits, so here's some practice first. Remember: <code>x &amp; mask</code> gives <strong>0 or the mask</strong>, not 0 or 1.</p>
+<div data-quiz="warm"></div>
+
+<h2>The sprite list</h2>
+<p>A sprite is a tile that can go anywhere on the screen. There are 40 of them, listed in <strong>OAM</strong> (<code>FE00</code>–<code>FE9F</code>), which is already <code>b.oam</code> on your bus. Each one takes 4 bytes, so sprite <code>i</code> starts at <code>oam[i * 4]</code>:</p>
+<table>
+<tr><th>Byte</th><th>What it holds</th></tr>
+<tr><td>0</td><td>Y position on the screen, <strong>plus 16</strong></td></tr>
+<tr><td>1</td><td>X position on the screen, <strong>plus 8</strong></td></tr>
+<tr><td>2</td><td>Tile number, always counted from <code>8000</code></td></tr>
+<tr><td>3</td><td>Flags (below)</td></tr>
+</table>
+<p>Why the plus 16 and plus 8? A byte can't be negative, and this lets a sprite slide in from the top or left edge. It also makes 0 a handy "hidden" value: a sprite with Y = 0 is completely above the screen.</p>
+
+<h2>Is this pixel in the sprite?</h2>
+<p>As with the background, start from a screen pixel and work backwards. In Ruby:</p>
+<pre><code>col = x - (oam_x - 8)       # how far into the sprite we are
+row = y - (oam_y - 16)
+
+return 0 unless (0..7).cover?(col) &amp;&amp; (0..7).cover?(row)
+tile_pixel(tile, col, row)</code></pre>
+<p>These can be negative, and a <code>u8</code> can't. So convert each value with <code>int(...)</code> <em>before</em> you subtract, and go back to <code>u8</code> for <code>tile_pixel</code>.</p>
+
+<h2>The flags</h2>
+<table>
+<tr><th>Bit</th><th>When it's 1</th></tr>
+<tr><td>7</td><td>The sprite goes behind the background, and shows only where the background is shade 0</td></tr>
+<tr><td>6</td><td>Y flip: upside down</td></tr>
+<tr><td>5</td><td>X flip: mirrored left to right</td></tr>
+</table>
+<p>To mirror a sprite, count its columns from the other side: column 0 becomes 7, 1 becomes 6, and so on. A Y flip does the same with rows.</p>
+
+<h2>Putting it on top</h2>
+<p>For sprites, <strong>0 means see-through</strong>. That's how a sprite can have any shape, and not just a square. So for each screen pixel:</p>
+<ol>
+<li>Get the background's shade.</li>
+<li>If LCDC <strong>bit 1</strong> is off, sprites are switched off. Return the background.</li>
+<li>Go through the 40 sprites in order. The first one with a shade other than 0 here is the one that counts.</li>
+<li>Return that sprite's shade, unless its bit 7 is set and the background isn't 0. Then return the background.</li>
+<li>If no sprite has anything here, return the background.</li>
+</ol>
+<p class="sidenote">From Pan Docs: <a href="https://gbdev.io/pandocs/OAM.html">Object Attribute Memory</a>. We're skipping four things for now: 8 × 16 sprites, the limit of ten sprites per line, the sprite palettes (flag bit 4), and one overlap rule. On the original Game Boy, the sprite with the smaller X goes on top, and the order in OAM only breaks ties.</p>
+
+<h2>Check yourself</h2>
+<div data-quiz="spr"></div>
+<script>
+window.QUIZZES={warm:[
+ {q:"Which mask picks out bit 5?",options:["<code>0x05</code>","<code>0x10</code>","<code>0x20</code>","<code>0x50</code>"],answer:2,why:"1 &lt;&lt; 5 = 32 = 0x20. The number of the bit isn't the mask."},
+ {q:"<code>flags</code> is <code>0x60</code>. What's <code>flags &amp; 0x40</code>?",options:["<code>0x40</code>","<code>1</code>","<code>0x60</code>","<code>0</code>"],answer:0,why:"Bit 6 is set, so you get the mask itself back."},
+ {q:"Which condition is true when bit 7 is on?",options:["<code>flags &amp; 0x80 == 1</code>","<code>flags &amp; 0x7F != 0</code>","<code>flags &amp; 0x07 != 0</code>","<code>flags &amp; 0x80 != 0</code>"],answer:3,why:"The result is 0 or 0x80, so compare it with 0."}
+],spr:[
+ {q:"Where in OAM is sprite 3's tile number?",options:["<code>oam[5]</code>","<code>oam[14]</code>","<code>oam[12]</code>","<code>oam[3]</code>"],answer:1,why:"Sprite 3 starts at 3 × 4 = 12, and the tile is byte 2: 12 + 2 = 14."},
+ {q:"A sprite's first two bytes are 16 and 8. Where is it?",options:["At (8, 16)","At (16, 8)","Hidden","At the top left corner, (0, 0)"],answer:3,why:"Y = 16 − 16 = 0 and X = 8 − 8 = 0."},
+ {q:"A sprite's pixel is shade 0. What do you see there?",options:["The lightest colour","The darkest colour","Whatever is behind it","Nothing: the sprite is hidden"],answer:2,why:"0 is see-through: you see another sprite, or the background."},
+ {q:"From Lesson 26: when should a game change what's on the screen?",options:["During VBlank, lines 144 to 153","While line 0 is being drawn","Only when the screen is off","When LY becomes 153"],answer:0,why:"Nothing is being drawn then, so the player never sees a half-finished picture."}
+]};
+</script>
+
+<h2>Your task</h2>
+<div class="task">
+<h3>Draw the sprites</h3>
+<ol>
+<li>First, save the tests below as <code>code/tests/sprite_test.odin</code>. They use <code>put_tile</code> from your tile tests.</li>
+<li>In <code>ppu.odin</code>, write <code>sprite_pixel :: proc(b: ^Bus, i: int, x, y: u8) -&gt; u8</code>: the shade of sprite <code>i</code> at a screen pixel, or 0 if it isn't there. Start with <code>sprite_position_test</code> and <code>sprite_edge_test</code>.</li>
+<li>Add the two flips, for <code>sprite_flip_test</code>.</li>
+<li>Write <code>screen_pixel :: proc(b: ^Bus, x, y: u8) -&gt; u8</code>, which follows the five steps above. Run <code>sprite_over_background_test</code>, then <code>sprite_transparent_test</code>, then <code>sprite_behind_test</code>.</li>
+<li>In <code>draw_screen</code>, use <code>screen_pixel</code> in place of <code>bg_pixel</code>.</li>
+</ol>
+<p class="sidenote">The tests won't compile until both procs exist. To start, write <code>screen_pixel</code> with just <code>return bg_pixel(b, x, y)</code>, and fill it in at step 4.</p>
+</div>
+<pre><code>package tests
+import "core:testing"
+import gb ".."
+
+// Puts a sprite in OAM: byte 0 is Y + 16, byte 1 is X + 8, then the tile and the flags.
+put_sprite :: proc(b: ^gb.Bus, i: int, x, y: int, tile: u8, flags: u8 = 0) {
+	b.oam[i*4 + 0] = u8(y + 16)
+	b.oam[i*4 + 1] = u8(x + 8)
+	b.oam[i*4 + 2] = tile
+	b.oam[i*4 + 3] = flags
+}
+
+@(test)
+sprite_position_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	put_tile(&amp;b, 0x8050)                    // the example tile is tile 5
+	put_tile(&amp;b, 0x8060)                    // its neighbour, to catch reading one row too many
+	put_sprite(&amp;b, 1, 20, 30, 5)            // sprite 1, at (20, 30)
+	want := EXAMPLE_PIXELS
+	for y in 0..&lt;8 {
+		for x in 0..&lt;8 {
+			got := gb.sprite_pixel(&amp;b, 1, u8(20 + x), u8(30 + y))
+			testing.expectf(t, got == want[y][x], "pixel x=%d y=%d: expected %d, got %d", x, y, want[y][x], got)
+		}
+	}
+	for y in 0..&lt;gb.SCREEN_H {              // everywhere else, there's no sprite
+		for x in 0..&lt;gb.SCREEN_W {
+			if x &gt;= 20 &amp;&amp; x &lt; 28 &amp;&amp; y &gt;= 30 &amp;&amp; y &lt; 38 do continue
+			got := gb.sprite_pixel(&amp;b, 1, u8(x), u8(y))
+			if got != 0 {
+				testing.expectf(t, false, "screen pixel (%d, %d) is outside the sprite: expected 0, got %d", x, y, got)
+				return
+			}
+		}
+	}
+}
+
+@(test)
+sprite_edge_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	put_tile(&amp;b, 0x8050)
+	put_sprite(&amp;b, 0, -3, -4, 5)            // partly off the top left corner
+	testing.expect_value(t, gb.sprite_pixel(&amp;b, 0, 0, 0), 3)  // pixel (3, 4) of the tile
+	testing.expect_value(t, gb.sprite_pixel(&amp;b, 0, 2, 3), 2)  // pixel (5, 7)
+}
+
+@(test)
+sprite_flip_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	put_tile(&amp;b, 0x8050)
+	want := EXAMPLE_PIXELS
+	put_sprite(&amp;b, 0, 0, 0, 5, 0x20)        // X flip
+	put_sprite(&amp;b, 1, 0, 0, 5, 0x40)        // Y flip
+	put_sprite(&amp;b, 2, 0, 0, 5, 0x60)        // both
+	for y in 0..&lt;8 {
+		for x in 0..&lt;8 {
+			fx := gb.sprite_pixel(&amp;b, 0, u8(x), u8(y))
+			fy := gb.sprite_pixel(&amp;b, 1, u8(x), u8(y))
+			both := gb.sprite_pixel(&amp;b, 2, u8(x), u8(y))
+			testing.expectf(t, fx == want[y][7-x], "X flip, x=%d y=%d: expected %d, got %d", x, y, want[y][7-x], fx)
+			testing.expectf(t, fy == want[7-y][x], "Y flip, x=%d y=%d: expected %d, got %d", x, y, want[7-y][x], fy)
+			testing.expectf(t, both == want[7-y][7-x], "both flips, x=%d y=%d: expected %d, got %d", x, y, want[7-y][7-x], both)
+		}
+	}
+}
+
+// Background: the example tile everywhere. Its pixel (1, 1) is shade 3, and (2, 1) is shade 0.
+sprite_scene :: proc(b: ^gb.Bus) {
+	b.io[LCDC] = 0x93                       // like 0x91, plus bit 1: sprites on
+	put_tile(b, 0x8000)                     // tile 0 fills the map
+	for i in 0..&lt;16 do b.vram[16 + i] = i % 2 == 0 ? 0xFF : 0x00  // tile 1: all shade 1
+	for i in 0..&lt;16 do b.vram[32 + i] = i % 2 == 0 ? 0x00 : 0xFF  // tile 2: all shade 2
+}
+
+@(test)
+sprite_over_background_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	sprite_scene(&amp;b)
+	testing.expect_value(t, gb.screen_pixel(&amp;b, 1, 1), 3)      // no sprites yet: the background
+	put_sprite(&amp;b, 39, 0, 0, 1)                                // the last of the 40 sprites
+	testing.expect_value(t, gb.screen_pixel(&amp;b, 1, 1), 1)      // the sprite covers the background
+	testing.expect_value(t, gb.screen_pixel(&amp;b, 9, 1), 3)      // next to the sprite: the background
+	b.io[LCDC] = 0x91                                          // sprites off
+	testing.expect_value(t, gb.screen_pixel(&amp;b, 1, 1), 3)
+}
+
+@(test)
+sprite_transparent_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	sprite_scene(&amp;b)
+	put_sprite(&amp;b, 0, 1, 0, 0)                                 // the example tile, 1 pixel to the right
+	testing.expect_value(t, gb.screen_pixel(&amp;b, 1, 1), 3)      // sprite pixel 0 is see-through
+	put_sprite(&amp;b, 1, 0, 0, 2)                                 // a second sprite underneath
+	testing.expect_value(t, gb.screen_pixel(&amp;b, 1, 1), 2)      // seen through the first one
+	testing.expect_value(t, gb.screen_pixel(&amp;b, 2, 1), 3)      // where both are solid, sprite 0 wins
+}
+
+@(test)
+sprite_behind_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	sprite_scene(&amp;b)
+	put_sprite(&amp;b, 0, 0, 0, 1, 0x80)                           // flag bit 7: behind the background
+	testing.expect_value(t, gb.screen_pixel(&amp;b, 1, 1), 3)      // the background's 3 covers it
+	testing.expect_value(t, gb.screen_pixel(&amp;b, 2, 1), 1)      // but it shows where the background is 0
+}</code></pre>
+<p>All 119 tests should pass.</p>
+
+<h2>See it move</h2>
+<p>The CPU test ROMs don't use sprites, so make one yourself. In <code>main</code>, right after <code>run_frame</code>, add these temporary lines:</p>
+<pre><code>b.io[LCDC] |= 0x02     // sprites on
+b.oam[0] += 1          // Y: one pixel lower every frame
+b.oam[1] = 88          // X: the middle of the screen
+b.oam[2] = 0x50        // the letter P</code></pre>
+<p>Run ROM 06. A letter P should fall down the screen, 60 pixels a second, and come back at the top, because <code>oam[0]</code> is a <code>u8</code> and wraps. It's your first falling piece. Remove the lines when you've finished.</p>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://gbdev.io/pandocs/OAM.html">Pan Docs: Object Attribute Memory</a>. Read bytes 0 to 3, and compare them with your <code>sprite_pixel</code>.</p>
+
+<div class="callout ask"><strong>Stuck or curious?</strong> Ask me anything, or say "check it" after any step. Next time: OAM DMA, the fast copy that games use to fill the sprite list, and palettes.</div>
+
+<nav class="course"><a href="0026-ly-and-vblank.html">← Lesson 26: LY and VBlank</a><a href="../reference/glossary.html">Glossary</a><span>Lesson 28: DMA and palettes →</span></nav>
+</main></body></html>

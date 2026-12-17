@@ -66,7 +66,7 @@ draw_screen :: proc(b: ^Bus) {
     }
     for y in 0..<SCREEN_H{
         for x in 0..<SCREEN_W{
-            rl.DrawRectangle(i32(x * SCALE),i32(y * SCALE), SCALE, SCALE, colors[bg_pixel(b, u8(x), u8(y))])
+            rl.DrawRectangle(i32(x * SCALE),i32(y * SCALE), SCALE, SCALE, colors[screen_pixel(b, u8(x), u8(y))])
         }
     }
 }
@@ -84,4 +84,50 @@ ppu_tick :: proc(b: ^Bus, cycles: int){
         if b.io[LY] == 154 { b.io[LY] = 0 }
         if b.io[LY] == 144 { b.io[0x0F] |= 1}
     }
+}
+
+sprite_pixel :: proc(b: ^Bus, i: int, x, y: u8) -> u8 { // the shade of sprite i at a screen pixel, or 0 if it isn't there
+    oam_y    := b.oam[i*4]
+    oam_x    := b.oam[i*4 + 1]
+    tile_num := b.oam[i*4 + 2]
+    flags    := b.oam[i*4 + 3]
+
+    col := int(x) - (int(oam_x) - 8)
+    row := int(y) - (int(oam_y) - 16)
+
+    if !(((col >= 0) && (col <= 7)) && ((row >= 0) && (row <= 7))){
+        return 0
+    }
+
+    if (flags & 0x20 != 0 ){
+        col = col ~ 7
+    }
+
+    if (flags & 0x40 != 0 ){
+        row = row ~ 7
+    }
+
+    return tile_pixel(b, int(tile_num), u8(col), u8(row))
+}
+
+screen_pixel :: proc(b: ^Bus, x, y: u8) -> u8{
+    bg := bg_pixel(b, x, y)
+
+    if (b.io[LCDC] & 0x02 == 0) {
+        return bg
+    }
+
+    for i in 0..<40 { 
+        shade := sprite_pixel(b, i, x, y)
+        if shade == 0 {continue}
+        flags := b.oam[i*4 +3]
+
+        if (flags & 0x80 != 0) && (bg !=0){
+            return bg
+        } else {
+            return shade
+        }
+
+    }
+    return bg
 }

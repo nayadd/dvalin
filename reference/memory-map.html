@@ -9,7 +9,7 @@
 <tr><td><code>A000–BFFF</code></td><td>8 KiB</td><td>External RAM</td><td>On the cartridge, if any (save games).</td></tr>
 <tr><td><code>C000–DFFF</code></td><td>8 KiB</td><td>Work RAM (WRAM)</td><td></td></tr>
 <tr><td><code>E000–FDFF</code></td><td>~7.5 KiB</td><td>Echo RAM</td><td>Mirror of <code>C000–DDFF</code>. Nintendo said not to use it.</td></tr>
-<tr><td><code>FE00–FE9F</code></td><td>160 B</td><td>OAM</td><td>Sprite attributes.</td></tr>
+<tr><td><code>FE00–FE9F</code></td><td>160 B</td><td>OAM</td><td>The sprite list: 40 sprites, 4 bytes each (Y + 16, X + 8, tile, flags).</td></tr>
 <tr><td><code>FEA0–FEFF</code></td><td>96 B</td><td>Not usable</td><td>We read 0xFF and ignore writes (a simplification).</td></tr>
 <tr><td><code>FF00–FF7F</code></td><td>128 B</td><td>I/O registers</td><td>Joypad, serial, timer, LCD, sound… Serial: <code>FF01</code> holds the byte, and writing <code>81</code> to <code>FF02</code> sends it. Timer: <code>FF04</code>–<code>FF07</code>. IF: <code>FF0F</code>. Screen: LCDC <code>FF40</code>, SCY <code>FF42</code>, SCX <code>FF43</code>, LY <code>FF44</code>.</td></tr>
 <tr><td><code>FF80–FFFE</code></td><td>127 B</td><td>High RAM (HRAM)</td><td></td></tr>

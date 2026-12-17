@@ -42,6 +42,8 @@
 <tr><td>Frame</td><td>One complete redraw of the screen: 154 lines of 456 cycles, 70224 in all, about 59.7 times a second.</td></tr>
 <tr><td>LY</td><td>The line being drawn, 0 to 153, at <code>FF44</code>. Goes up every 456 cycles. Read-only, and 0 while the screen is off.</td></tr>
 <tr><td>VBlank</td><td>Lines 144 to 153, when nothing is being drawn. Requests interrupt bit 0 as it starts, and games update the screen then.</td></tr>
+<tr><td>Sprite (object)</td><td>A tile that can go anywhere on the screen. There are 40, and shade 0 is see-through. LCDC bit 1 switches them on.</td></tr>
+<tr><td>OAM</td><td>The sprite list, at <code>FE00</code>. Four bytes each: Y + 16, X + 8, tile number, flags (bit 7: behind the background, bit 6: Y flip, bit 5: X flip, bit 4: palette).</td></tr>
 <tr><td>PPU</td><td>Picture processing unit: the screen hardware.</td></tr>
 <tr><td>IE, IF</td><td>Interrupt enable (<code>FFFF</code>, set by the game) and interrupt flag (<code>FF0F</code>, set by hardware): one bit per interrupt. Handlers are at <code>0x40 + bit * 8</code>.</td></tr>
 <tr><td>IME</td><td>Interrupt master enable: one flag in the CPU. DI clears it and EI sets it.</td></tr>

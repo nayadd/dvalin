@@ -31,6 +31,13 @@ main :: proc() {
 
         for !rl.WindowShouldClose() {
             run_frame(&cpu)
+            // b.io[LCDC] |= 0x02     // sprites on
+
+            // for letter, i in "gbOdin - ddayan" {
+            //     b.oam[i*4]     += 1
+            //     b.oam[i*4 + 1] =  28 + (u8(i)*8)
+            //     b.oam[i*4 + 2] = u8(letter)
+            // }
             rl.BeginDrawing()
             draw_screen(&b)
             rl.EndDrawing()
