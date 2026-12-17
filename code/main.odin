@@ -2,6 +2,7 @@ package gb
 
 import "core:os"
 import "core:fmt"
+import rl "vendor:raylib"
 
 main :: proc() {
     if len(os.args) < 2 {
@@ -23,16 +24,33 @@ main :: proc() {
         cpu.r.pc = 0x0100
         cpu.r.sp = 0xFFFE
 
-        for i in 0..<10000000{
-            timer_tick(&b, step(&cpu))
-            if cpu.bus.io[0x02] == 0x81 {
-                fmt.print(rune(cpu.bus.io[0x01]))
-            }
-            cpu.bus.io[0x02] = 0
+        rl.InitWindow(160 * 4, 144 * 4, "gbOdin")
+        defer rl.CloseWindow()
+
+        rl.SetTargetFPS(60)
+
+        for !rl.WindowShouldClose() {
+            run_frame(&cpu)
+            rl.BeginDrawing()
+            draw_screen(&b)
+            rl.EndDrawing()
         }
-        // print_tile(&b, 0x50)
-        print_screen(&b)
+
     }
     
     return
+}
+
+run_frame :: proc(cpu: ^Cpu) -> int{
+    cycles := 0
+    for cycles < 70224{
+        c := step(cpu)
+        timer_tick(cpu.bus, c)
+        cycles += c
+        if cpu.bus.io[0x02] == 0x81 {
+            fmt.print(rune(cpu.bus.io[0x01]))
+        }
+        cpu.bus.io[0x02] = 0
+    }
+    return cycles
 }

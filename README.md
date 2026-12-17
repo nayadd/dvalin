@@ -15,7 +15,7 @@ Work in progress. The CPU is complete and passes all of Blargg's CPU tests; grap
 | Blargg's `cpu_instrs` test ROMs | all 11 pass |
 | Interrupts and HALT | done |
 | Timer | done |
-| Graphics (PPU) | started: the background renders as text |
+| Graphics (PPU) | started: the background renders in a window |
 | Joypad input | not started |
 | Cartridge banking (MBC1/3/5) | not started |
 | Sound (APU) | not started |
@@ -35,7 +35,7 @@ You need the [Odin compiler](https://odin-lang.org/docs/install/). From the `cod
 odin run . -- path/to/rom.gb
 ```
 
-For now the emulator has no window. It runs the ROM and prints anything the ROM sends to the serial port, which is how test ROMs report their results:
+This opens a window showing the background layer (Esc closes it). Anything the ROM sends to the serial port is printed in the terminal, which is how test ROMs report their results:
 
 ```
 06-ld r,r

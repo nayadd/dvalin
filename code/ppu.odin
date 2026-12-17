@@ -1,10 +1,14 @@
 package gb
 
 import "core:fmt"
+import rl "vendor:raylib"
 
-LCDC :: 0x40
-SCY  :: 0x42
-SCX  :: 0x43
+LCDC        :: 0x40
+SCY         :: 0x42
+SCX         :: 0x43
+SCREEN_W    :: 160
+SCREEN_H    :: 144
+SCALE       :: 4
 
 tile_pixel :: proc(b: ^Bus, tile: int, x, y: u8) -> u8{ // It returns the shade, 0 to 3
     addr := u16(tile) * 16 + u16(y)*2
@@ -45,11 +49,25 @@ print_tile :: proc(b: ^Bus, tile: u8){
 
 print_screen ::proc(b: ^Bus) {
     shades := [4]string{" ", ".", "o", "#"}
-    for y in 0..<160{
-        for x in 0..<160{
+    for y in 0..<SCREEN_H{
+        for x in 0..<SCREEN_W{
             fmt.print(shades[bg_pixel(b, u8(x), u8(y))])
         }
         fmt.println()
+    }
+}
+
+draw_screen :: proc(b: ^Bus) {
+    colors := [4]rl.Color{
+        {224, 248, 208, 255},
+        {136, 192, 112, 255},
+        { 52, 104,  86, 255},
+        {  8,  24,  32, 255},
+    }
+    for y in 0..<SCREEN_H{
+        for x in 0..<SCREEN_W{
+            rl.DrawRectangle(i32(x * SCALE),i32(y * SCALE), 4, 4, colors[bg_pixel(b, u8(x), u8(y))])
+        }
     }
 }
 

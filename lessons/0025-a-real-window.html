@@ -1,0 +1,99 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Lesson 25 · A real window</title>
+<link rel="stylesheet" href="../assets/style.css"><script src="../assets/quiz.js"></script></head><body><main>
+<div class="kicker">Lesson 25 · Milestone: Tetris</div>
+<h1>Sixty times a second</h1>
+<p class="lede">Swap the terminal for a real window, and run the emulator one frame at a time. About 30 minutes.</p>
+<p><img src="../assets/lesson-25-window.png" alt="A pale green window showing the text 06-ld r,r and Passed in dark pixel letters" width="320"></p>
+
+<h2>One frame at a time</h2>
+<p>Until now, <code>main</code> ran 10 million steps and then drew once. A game never ends, so from now on the emulator runs a little, draws, and repeats. That "little" is one <strong>frame</strong>:</p>
+<pre><code>154 lines × 456 cycles = 70224 cycles</code></pre>
+<p>So your loop moves into a proc that runs exactly one frame. In Ruby:</p>
+<pre><code>def run_frame(cpu)
+  cycles = 0
+  while cycles &lt; 70224
+    c = step(cpu)
+    timer_tick(cpu.bus, c)
+    cycles += c
+    # the serial printing you already have goes here
+  end
+  cycles
+end</code></pre>
+<p class="sidenote">From <a href="https://gbdev.io/pandocs/Rendering.html">Pan Docs: Rendering</a>. It calls our cycles "dots".</p>
+
+<h2>raylib draws the window</h2>
+<p><strong>raylib</strong> is a small graphics library, and it comes with the Odin compiler, so there's nothing to install. You import it and give it a short name:</p>
+<pre><code>import rl "vendor:raylib"</code></pre>
+<p>These are the only calls you need today:</p>
+<table>
+<tr><th>Call</th><th>What it does</th></tr>
+<tr><td><code>rl.InitWindow(w, h, "gbOdin")</code></td><td>opens a window</td></tr>
+<tr><td><code>rl.CloseWindow()</code></td><td>closes it. A good use for <code>defer</code>.</td></tr>
+<tr><td><code>rl.SetTargetFPS(60)</code></td><td>limits the loop to 60 rounds a second</td></tr>
+<tr><td><code>rl.WindowShouldClose()</code></td><td>true after Esc or the close button</td></tr>
+<tr><td><code>rl.BeginDrawing()</code>, <code>rl.EndDrawing()</code></td><td>go around everything you draw in one frame</td></tr>
+<tr><td><code>rl.DrawRectangle(x, y, w, h, color)</code></td><td>draws a filled rectangle</td></tr>
+</table>
+<p>The main loop is then short:</p>
+<pre><code>until window_should_close
+  run_frame(cpu)
+  begin_drawing
+  draw_screen(bus)
+  end_drawing
+end</code></pre>
+
+<h2>Pixels as rectangles</h2>
+<p>A 160 × 144 window would be tiny on your Mac, so draw each Game Boy pixel as a 4 × 4 square. Pixel <code>(x, y)</code> goes at <code>(x * 4, y * 4)</code>, and the window is 640 × 576. A constant like <code>SCALE :: 4</code> makes that easy to change.</p>
+<p><code>draw_screen</code> is your <code>print_screen</code> with a rectangle in place of a character. And the four strings become four colors, from lightest to darkest. A raylib color is red, green, blue and alpha (255 means solid):</p>
+<pre><code>colors := [4]rl.Color{
+	{224, 248, 208, 255},
+	{136, 192, 112, 255},
+	{ 52, 104,  86, 255},
+	{  8,  24,  32, 255},
+}</code></pre>
+<p class="sidenote">raylib wants <code>i32</code> for positions and sizes, so you'll need <code>i32(x * SCALE)</code>. Drawing 23,040 rectangles sounds slow, but in my test copy, running and drawing one frame took about 3 ms, and you have 16.</p>
+
+<h2>Check yourself</h2>
+<div data-quiz="window"></div>
+<script>
+window.QUIZZES={window:[
+ {q:"SCALE is 4. Where does the top-left corner of Game Boy pixel (10, 5) go?",options:["(14, 9)","(40, 5)","(40, 20)","(10, 20)"],answer:2,why:"Both coordinates are multiplied by 4."},
+ {q:"What happens if you leave out <code>timer_tick</code> in <code>run_frame</code>?",options:["The window stays closed","DIV and TIMA stop counting","The CPU runs too fast","The colors are wrong"],answer:1,why:"The timer only moves when you tell it how many cycles passed."},
+ {q:"Why does <code>run_frame</code> count cycles and not steps?",options:["Instructions take different amounts of time","Steps are too slow to count","raylib needs the cycle count","Steps can go backwards"],answer:0,why:"A frame is a fixed amount of time, and 1000 NOPs take less time than 1000 CALLs."},
+ {q:"From Lesson 24: which register moves the view sideways?",options:["LCDC","SCY","DIV","SCX"],answer:3,why:"SCX, at FF43, is the horizontal scroll."}
+]};
+</script>
+
+<h2>Your task</h2>
+<div class="task">
+<h3>Open the window</h3>
+<ol>
+<li>First, save the test below as <code>code/tests/frame_test.odin</code>.</li>
+<li>In <code>main.odin</code>, move the body of your loop into <code>run_frame :: proc(cpu: ^Cpu) -&gt; int</code>, which returns the cycles it ran. Run the tests: all 108 should pass.</li>
+<li>Open a window and write the main loop, with nothing drawn yet. You should see an empty window that closes with Esc.</li>
+<li>Write <code>draw_screen :: proc(b: ^Bus)</code>, and call it between <code>BeginDrawing</code> and <code>EndDrawing</code>.</li>
+<li>Run ROM 06.</li>
+</ol>
+</div>
+<pre><code>package tests
+import "core:testing"
+import gb ".."
+
+@(test)
+frame_length_test :: proc(t: ^testing.T) {
+	prog := [?]u8{0x18, 0xFE}              // JR -2: loops forever, 12 cycles each time
+	b := gb.Bus{rom = prog[:]}
+	cpu := gb.Cpu{bus = &amp;b}
+	cycles := gb.run_frame(&amp;cpu)
+	testing.expect_value(t, cycles, 70224) // 5852 loops exactly
+	testing.expect_value(t, b.io[0x04], 18) // the timer ran too: 70224 / 256 = 274, and 274 - 256 = 18
+}</code></pre>
+<p>You should see the window from the top of this page. Try ROM 01 or 11 too: they take longer, so you can watch them work.</p>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> the <a href="https://www.raylib.com/cheatsheet/cheatsheet.html">raylib cheatsheet</a>. Find the calls from the table above, and notice the keyboard ones: you'll need those for Tetris.</p>
+
+<div class="callout ask"><strong>Stuck or curious?</strong> Ask me anything, or say "check it" after any step. Next time: LY and VBlank, so that games know when a frame is finished.</div>
+
+<nav class="course"><a href="0024-the-background.html">← Lesson 24: the background</a><a href="../reference/glossary.html">Glossary</a><span>Lesson 26: LY and VBlank →</span></nav>
+</main></body></html>
