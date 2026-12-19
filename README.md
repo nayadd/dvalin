@@ -2,6 +2,8 @@
 
 A Game Boy (DMG) emulator written in [Odin](https://odin-lang.org), built from scratch as a way to learn Odin and low-level programming.
 
+Named after Dvalin (or Dvalinn), a dwarf craftsman of Norse myth, as a nod to Odin. Formerly known as gbOdin.
+
 <img src="assets/lesson-27-sprites.png" alt="The emulator window: the text gbOdin - ddayan drawn with sprites, above the result of a CPU test ROM, 06-ld r,r, Passed" width="320">
 
 *Sprites falling over the background, which shows the result of Blargg's `06-ld r,r` CPU test.*
