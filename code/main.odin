@@ -31,9 +31,11 @@ main :: proc() {
 
         for !rl.WindowShouldClose() {
             run_frame(&cpu)
+            // b.io[BGP] = 0x1B // background reversed: dark screen, light text
+            // b.io[OBP0] = 0x1B // light letters (0xE4 for dark; 0 makes them invisible)
             // b.io[LCDC] |= 0x02     // sprites on
 
-            // for letter, i in "gbOdin - ddayan" {
+            // for letter, i in "dvalin - ddayan" {
             //     b.oam[i*4]     += 1
             //     b.oam[i*4 + 1] =  28 + (u8(i)*8)
             //     b.oam[i*4 + 2] = u8(letter)

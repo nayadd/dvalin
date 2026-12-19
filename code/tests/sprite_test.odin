@@ -67,6 +67,7 @@ sprite_flip_test :: proc(t: ^testing.T) {
 // Background: the example tile everywhere. Its pixel (1, 1) is shade 3, and (2, 1) is shade 0.
 sprite_scene :: proc(b: ^gb.Bus) {
 	b.io[LCDC] = 0x93                       // like 0x91, plus bit 1: sprites on
+    b.io[BGP], b.io[OBP0], b.io[OBP1] = 0xE4, 0xE4, 0xE4
 	put_tile(b, 0x8000)                     // tile 0 fills the map
 	for i in 0..<16 do b.vram[16 + i] = i % 2 == 0 ? 0xFF : 0x00  // tile 1: all shade 1
 	for i in 0..<16 do b.vram[32 + i] = i % 2 == 0 ? 0x00 : 0xFF  // tile 2: all shade 2

@@ -44,6 +44,8 @@
 <tr><td>VBlank</td><td>Lines 144 to 153, when nothing is being drawn. Requests interrupt bit 0 as it starts, and games update the screen then.</td></tr>
 <tr><td>Sprite (object)</td><td>A tile that can go anywhere on the screen. There are 40, and shade 0 is see-through. LCDC bit 1 switches them on.</td></tr>
 <tr><td>OAM</td><td>The sprite list, at <code>FE00</code>. Four bytes each: Y + 16, X + 8, tile number, flags (bit 7: behind the background, bit 6: Y flip, bit 5: X flip, bit 4: palette).</td></tr>
+<tr><td>OAM DMA</td><td>Writing <code>XX</code> to <code>FF46</code> copies 160 bytes from <code>XX00</code> into OAM: the whole sprite list at once.</td></tr>
+<tr><td>Palette</td><td>One byte that turns colour numbers into shades, 2 bits each, with colour 0 in the lowest bits. BGP (<code>FF47</code>) is for the background, OBP0 and OBP1 (<code>FF48</code>, <code>FF49</code>) for sprites. <code>E4</code> changes nothing.</td></tr>
 <tr><td>PPU</td><td>Picture processing unit: the screen hardware.</td></tr>
 <tr><td>IE, IF</td><td>Interrupt enable (<code>FFFF</code>, set by the game) and interrupt flag (<code>FF0F</code>, set by hardware): one bit per interrupt. Handlers are at <code>0x40 + bit * 8</code>.</td></tr>
 <tr><td>IME</td><td>Interrupt master enable: one flag in the CPU. DI clears it and EI sets it.</td></tr>

@@ -6,6 +6,10 @@ import rl "vendor:raylib"
 LCDC        :: 0x40
 SCY         :: 0x42
 SCX         :: 0x43
+DMA         :: 0x46
+BGP         :: 0x47
+OBP0        :: 0x48
+OBP1        :: 0x49
 SCREEN_W    :: 160
 SCREEN_H    :: 144
 SCALE       :: 4
@@ -112,9 +116,10 @@ sprite_pixel :: proc(b: ^Bus, i: int, x, y: u8) -> u8 { // the shade of sprite i
 
 screen_pixel :: proc(b: ^Bus, x, y: u8) -> u8{
     bg := bg_pixel(b, x, y)
+    bg_shade := palette_shade(b.io[BGP], bg)
 
     if (b.io[LCDC] & 0x02 == 0) {
-        return bg
+        return bg_shade
     }
 
     for i in 0..<40 { 
@@ -123,11 +128,16 @@ screen_pixel :: proc(b: ^Bus, x, y: u8) -> u8{
         flags := b.oam[i*4 +3]
 
         if (flags & 0x80 != 0) && (bg !=0){
-            return bg
+            return bg_shade
         } else {
-            return shade
+            palette := flags & 0x10 != 0 ? b.io[OBP1] : b.io[OBP0]
+            return palette_shade(palette, shade)
         }
 
     }
-    return bg
+    return bg_shade
+}
+
+palette_shade :: proc(palette, color: u8) -> u8 {
+    return (palette >> (color * 2)) & 0x3
 }

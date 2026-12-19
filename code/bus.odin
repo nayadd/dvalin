@@ -47,7 +47,12 @@ bus_write :: proc(b: ^Bus, addr: u16, v:u8) {
         case 0xFE00..=0xFE9F: b.oam[addr - 0xFE00] = v
         case 0xFF04:          b.io[DIV] = 0
                               b.div_cycles = 0
-        case 0xFF44:    
+        case 0xFF44:
+        case 0xFF46:          b.io[addr - 0xFF00] = v
+                              source := u16(v) << 8
+                              for i in 0..<160 {
+                                b.oam[i] = bus_read(b, source + u16(i))
+                              }    
         case 0xFF00..=0xFF7F: b.io[addr - 0xFF00] = v
         case 0xFF80..=0xFFFE: b.hram[addr - 0xFF80] = v
         case 0xFFFF: b.ie = v
