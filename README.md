@@ -1,4 +1,4 @@
-# gbOdin
+# Dvalin
 
 A Game Boy (DMG) emulator written in [Odin](https://odin-lang.org), built from scratch as a way to learn Odin and low-level programming.
 

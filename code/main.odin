@@ -24,7 +24,7 @@ main :: proc() {
         cpu.r.pc = 0x0100
         cpu.r.sp = 0xFFFE
 
-        rl.InitWindow(160 * SCALE, 144 * SCALE, "gbOdin")
+        rl.InitWindow(160 * SCALE, 144 * SCALE, "Dvalin")
         defer rl.CloseWindow()
 
         rl.SetTargetFPS(60)
