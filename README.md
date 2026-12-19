@@ -4,13 +4,17 @@ A Game Boy (DMG) emulator written in [Odin](https://odin-lang.org), built from s
 
 Named after Dvalin (or Dvalinn), a dwarf craftsman of Norse myth, as a nod to Odin. Formerly known as gbOdin.
 
+<img src="assets/tetris.png" alt="Tetris running in the emulator: a T piece falling into the well, with the score, level and lines on the right" width="320">
+
+*Tetris, playable with the keyboard.*
+
 <img src="assets/dvalin-sprites.png" alt="The emulator window: the text Dvalin - ddayan drawn with sprites, above the result of a CPU test ROM, 06-ld r,r, Passed" width="320"> <img src="assets/dvalin-palettes-reversed.png" alt="The same screen with both palettes reversed: light text on a dark background" width="320">
 
 *Sprites falling over the background, which shows the result of Blargg's `06-ld r,r` CPU test. On the right, the same frame with the background and sprite palettes reversed (`BGP` and `OBP0` set to `0x1B`): no tile changes, only two bytes.*
 
 ## Status
 
-Work in progress. The CPU is complete and passes all of Blargg's CPU tests; graphics, input and sound come next.
+Work in progress. The CPU is complete and passes all of Blargg's CPU tests, and **Tetris is playable**. Cartridge banking and sound come next.
 
 | Part | Status |
 |---|---|
@@ -28,8 +32,8 @@ Work in progress. The CPU is complete and passes all of Blargg's CPU tests; grap
 
 ### Roadmap
 
-1. Background and sprite rendering
-2. Joypad input: **Tetris playable**
+1. ~~Background and sprite rendering~~ done
+2. ~~Joypad input: **Tetris playable**~~ done
 3. MBC1/3/5 and save RAM: Pokémon Red, Link's Awakening
 4. Sound
 
