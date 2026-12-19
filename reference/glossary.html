@@ -46,6 +46,7 @@
 <tr><td>OAM</td><td>The sprite list, at <code>FE00</code>. Four bytes each: Y + 16, X + 8, tile number, flags (bit 7: behind the background, bit 6: Y flip, bit 5: X flip, bit 4: palette).</td></tr>
 <tr><td>OAM DMA</td><td>Writing <code>XX</code> to <code>FF46</code> copies 160 bytes from <code>XX00</code> into OAM: the whole sprite list at once.</td></tr>
 <tr><td>Palette</td><td>One byte that turns colour numbers into shades, 2 bits each, with colour 0 in the lowest bits. BGP (<code>FF47</code>) is for the background, OBP0 and OBP1 (<code>FF48</code>, <code>FF49</code>) for sprites. <code>E4</code> changes nothing.</td></tr>
+<tr><td>JOYP</td><td>The joypad, at <code>FF00</code>. Write 0 to bit 4 to read the d-pad, or to bit 5 for A, B, Select and Start. Bits 0 to 3 then read 0 for each button held down.</td></tr>
 <tr><td>PPU</td><td>Picture processing unit: the screen hardware.</td></tr>
 <tr><td>IE, IF</td><td>Interrupt enable (<code>FFFF</code>, set by the game) and interrupt flag (<code>FF0F</code>, set by hardware): one bit per interrupt. Handlers are at <code>0x40 + bit * 8</code>.</td></tr>
 <tr><td>IME</td><td>Interrupt master enable: one flag in the CPU. DI clears it and EI sets it.</td></tr>

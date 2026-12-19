@@ -8,16 +8,17 @@ LY   :: 0x44
 
 Bus :: struct{
     rom:         []u8,
-    vram:        [0x2000]u8, //8kb
-    eram:        [0x2000]u8, //8kb
-    wram:        [0x2000]u8, //8kb
-    oam:         [0xA0]u8,   //160b
-    io:          [0x80]u8,   //128b 
-    hram:        [0x7F]u8,   //127b
-    ie:          u8,         //1b,
+    vram:        [0x2000]u8, // 8kb
+    eram:        [0x2000]u8, // 8kb
+    wram:        [0x2000]u8, // 8kb
+    oam:         [0xA0]u8,   // 160b
+    io:          [0x80]u8,   // 128b 
+    hram:        [0x7F]u8,   // 127b
+    ie:          u8,         // 1b,
     div_cycles:  int,        // cycles not yet turned into a DIV tick
     tima_cycles: int,        // cycles not yet turned into a TIMA tick
-    ly_cycles:   int
+    ly_cycles:   int,
+    buttons:     u8          // buttons being pressed
 }
 
 bus_read :: proc(b: ^Bus, addr: u16) -> u8 {
@@ -26,7 +27,8 @@ bus_read :: proc(b: ^Bus, addr: u16) -> u8 {
         case 0x8000..=0x9FFF: return b.vram[addr - 0x8000]
         case 0xA000..=0xBFFF: return b.eram[addr - 0xA000]
         case 0xC000..=0xDFFF: return b.wram[addr - 0xC000]
-        case 0xE000..=0xFDFF: return b.wram[addr - 0xE000] 
+        case 0xE000..=0xFDFF: return b.wram[addr - 0xE000]
+        case 0xFF00         : return joypad_read(b)        
         case 0xFE00..=0xFE9F: return b.oam[addr - 0xFE00]
         case 0xFF00..=0xFF7F: return b.io[addr - 0xFF00]
         case 0xFF80..=0xFFFE: return b.hram[addr - 0xFF80]
@@ -43,7 +45,8 @@ bus_write :: proc(b: ^Bus, addr: u16, v:u8) {
         case 0x8000..=0x9FFF: b.vram[addr - 0x8000] = v
         case 0xA000..=0xBFFF: b.eram[addr - 0xA000] = v
         case 0xC000..=0xDFFF: b.wram[addr - 0xC000] = v
-        case 0xE000..=0xFDFF: b.wram[addr - 0xE000] = v       
+        case 0xE000..=0xFDFF: b.wram[addr - 0xE000] = v 
+        case 0xFF00         : b.io[0] = v & 0x30     
         case 0xFE00..=0xFE9F: b.oam[addr - 0xFE00] = v
         case 0xFF04:          b.io[DIV] = 0
                               b.div_cycles = 0

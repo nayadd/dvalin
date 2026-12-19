@@ -30,6 +30,8 @@ main :: proc() {
         rl.SetTargetFPS(60)
 
         for !rl.WindowShouldClose() {
+            b.buttons = read_keys()
+            // if b.buttons != 0 do fmt.printfln("%02X", b.buttons) // prints out the buttons pressed
             run_frame(&cpu)
             // b.io[BGP] = 0x1B // background reversed: dark screen, light text
             // b.io[OBP0] = 0x1B // light letters (0xE4 for dark; 0 makes them invisible)
@@ -63,4 +65,19 @@ run_frame :: proc(cpu: ^Cpu) -> int{
         cpu.bus.io[0x02] = 0
     }
     return cycles
+}
+
+read_keys :: proc() -> u8 {
+    buttons: u8 = 0
+    if rl.IsKeyDown(.RIGHT) do buttons |= RIGHT
+    if rl.IsKeyDown(.LEFT) do buttons |= LEFT
+    if rl.IsKeyDown(.UP) do buttons |= UP
+    if rl.IsKeyDown(.DOWN) do buttons |= DOWN
+
+    if rl.IsKeyDown(.X) do buttons |= A
+    if rl.IsKeyDown(.Z) do buttons |= B
+
+    if rl.IsKeyDown(.BACKSPACE) do buttons |= SELECT
+    if rl.IsKeyDown(.ENTER) do buttons |= START
+    return buttons
 }

@@ -1,0 +1,166 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Lesson 29 · The joypad</title>
+<link rel="stylesheet" href="../assets/style.css"><script src="../assets/quiz.js"></script></head><body><main>
+<div class="kicker">Lesson 29 · Milestone: Tetris</div>
+<h1>Press a button</h1>
+<p class="lede">Eight buttons, one register, and a small puzzle in how they share it. At the end, your keyboard is a Game Boy. About 30 minutes.</p>
+
+<h2>Eight buttons, four bits</h2>
+<p>The Game Boy has eight buttons, but the register that reads them, <strong>JOYP</strong> at <code>FF00</code>, gives only four bits for them. So the buttons come in two groups of four, and the game picks which group to read:</p>
+<table>
+<tr><th>Bit</th><th>7–6</th><th>5</th><th>4</th><th>3</th><th>2</th><th>1</th><th>0</th></tr>
+<tr><td>Means</td><td>unused, read as 1</td><td>select the buttons</td><td>select the d-pad</td><td>Start / Down</td><td>Select / Up</td><td>B / Left</td><td>A / Right</td></tr>
+</table>
+<p>It's like a menu: the game writes bits 4 and 5 to choose a group, then reads bits 0 to 3 to see what's pressed in it.</p>
+
+<h2>0 means yes</h2>
+<p>Everything in JOYP is <strong>backwards</strong>. A bit is 0 when something is selected or pressed, and 1 when it isn't. Nothing pressed reads as <code>1111</code>. With the d-pad selected and Left held down, bits 0–3 read <code>1101</code>.</p>
+<p>That's how the wiring works: a pressed button connects its line to ground, which pulls it to 0. Games just flip the bits with <code>CPL</code> when they read them, as the test game below does.</p>
+
+<h2>Your side: <code>b.buttons</code></h2>
+<p>Your emulator needs to know what's held down, and it's easier to keep that the normal way round. So add <code>buttons: u8</code> to <code>Bus</code>, with 1 for pressed:</p>
+<table>
+<tr><th>Bit</th><th>7</th><th>6</th><th>5</th><th>4</th><th>3</th><th>2</th><th>1</th><th>0</th></tr>
+<tr><td>Button</td><td>Start</td><td>Select</td><td>B</td><td>A</td><td>Down</td><td>Up</td><td>Left</td><td>Right</td></tr>
+</table>
+<p>The d-pad is the low 4 bits, in the same order as JOYP, and the buttons are the high 4. So each group is one nibble.</p>
+
+<h2>Reading JOYP</h2>
+<p>When the game reads <code>FF00</code>, you build the answer from the selection and <code>b.buttons</code>. In Ruby:</p>
+<pre><code>low = 0b1111                                    # nothing pressed
+low &amp;= ~dpad      if select_bits[4] == 0       # pressed ones become 0
+low &amp;= ~buttons   if select_bits[5] == 0
+0b1100_0000 | select_bits | low</code></pre>
+<p>Three things to work out:</p>
+<ul>
+<li><strong>Getting each nibble.</strong> The d-pad is a mask away. The buttons are in the high nibble, so they have to move down 4 places first.</li>
+<li><strong>Flipping bits.</strong> In Odin, <code>~x</code> flips every bit of <code>x</code>. It's the same <code>~</code> as XOR, used with one value instead of two.</li>
+<li><strong>Both groups at once.</strong> If the game selects both, a pressed button in either group shows as 0. That's what the two <code>&amp;=</code> lines do.</li>
+</ul>
+<p>Writing to <code>FF00</code> can change only bits 4 and 5, so store <code>v &amp; 0x30</code>.</p>
+<p class="sidenote">From Pan Docs: <a href="https://gbdev.io/pandocs/Joypad_Input.html">Joypad Input</a>. We're skipping the joypad interrupt (IF bit 4). Games rarely use it, and most just read JOYP once a frame.</p>
+
+<h2>Check yourself</h2>
+<div data-quiz="joy"></div>
+<script>
+window.QUIZZES={joy:[
+ {q:"The game writes <code>0x10</code> to <code>FF00</code>. Which group does it read?",options:["The d-pad","The buttons: A, B, Select, Start","Both","Neither"],answer:1,why:"0x10 is 01 in bits 5–4: bit 5, the buttons, is 0, so they're selected."},
+ {q:"The d-pad is selected, and Up is held down. What are bits 0–3?",options:["<code>0100</code>","<code>0000</code>","<code>1011</code>","<code>1111</code>"],answer:2,why:"Up is bit 2. Pressed is 0, and everything else stays 1."},
+ {q:"<code>b.buttons</code> is <code>0x90</code>. What's pressed?",options:["Start and A","Down and Right","Start and Down","A and B"],answer:0,why:"1001 0000: bits 7 and 4, both in the high nibble."},
+ {q:"<code>x</code> is <code>0x05</code>, a <code>u8</code>. What's <code>~x</code>?",options:["<code>0x50</code>","<code>0xFA</code>","<code>0x0A</code>","<code>-5</code>"],answer:1,why:"Every one of the 8 bits flips: 0000 0101 becomes 1111 1010."},
+ {q:"From Lesson 28: why does the palette come last in <code>screen_pixel</code>?",options:["It's faster","Only the background has one","The see-through and behind rules use colour numbers","Sprites don't need it"],answer:2,why:"The palette can turn any colour into shade 0, so the decisions have to happen before it."}
+]};
+</script>
+
+<h2>Your task</h2>
+<div class="task">
+<h3>Wire up the buttons</h3>
+<ol>
+<li>First, save the tests below as <code>code/tests/joypad_test.odin</code>.</li>
+<li>Add <code>buttons: u8</code> to <code>Bus</code>.</li>
+<li>Make a new file, <code>code/joypad.odin</code>, and write <code>joypad_read :: proc(b: ^Bus) -&gt; u8</code> in it. Remember <code>package gb</code> at the top.</li>
+<li>In <code>bus_read</code>, add a <code>0xFF00</code> case that returns <code>joypad_read(b)</code>. In <code>bus_write</code>, add one that stores only bits 4 and 5. Both go above the I/O range.</li>
+<li>Run the tests in order: <code>joypad_nothing_pressed_test</code>, <code>joypad_dpad_test</code>, <code>joypad_buttons_test</code>, <code>joypad_both_test</code>, <code>joypad_read_only_test</code>, then <code>joypad_game_test</code>.</li>
+<li>In <code>main.odin</code>, write <code>read_keys :: proc() -&gt; u8</code>, which builds the <code>buttons</code> byte from the keyboard. Call it once a frame, before <code>run_frame</code>, and store the result in <code>b.buttons</code>.</li>
+</ol>
+<p class="sidenote">Hint for step 3: start from <code>0x0F</code> as a <code>u8</code>. In Odin, <code>low: u8 = 0x0F</code> gives it a type and a value at once.</p>
+</div>
+<pre><code>package tests
+import "core:testing"
+import gb ".."
+
+// b.buttons: one bit per button, 1 = pressed. The d-pad is the low 4 bits, the buttons the high 4.
+RIGHT  :: 0x01
+LEFT   :: 0x02
+UP     :: 0x04
+DOWN   :: 0x08
+A      :: 0x10
+B      :: 0x20
+SELECT :: 0x40
+START  :: 0x80
+
+@(test)
+joypad_nothing_pressed_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	gb.bus_write(&amp;b, 0xFF00, 0x20)                           // bit 4 is 0: the d-pad
+	testing.expect_value(t, gb.bus_read(&amp;b, 0xFF00), 0xEF)   // 1110 1111: nothing pressed
+	gb.bus_write(&amp;b, 0xFF00, 0x10)                           // bit 5 is 0: the buttons
+	testing.expect_value(t, gb.bus_read(&amp;b, 0xFF00), 0xDF)
+	gb.bus_write(&amp;b, 0xFF00, 0x30)                           // neither
+	testing.expect_value(t, gb.bus_read(&amp;b, 0xFF00), 0xFF)
+}
+
+@(test)
+joypad_dpad_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	b.buttons = LEFT | DOWN | A                              // A is pressed, but not selected
+	gb.bus_write(&amp;b, 0xFF00, 0x20)
+	testing.expect_value(t, gb.bus_read(&amp;b, 0xFF00), 0xE5)   // 1110 0101: Down and Left are 0
+}
+
+@(test)
+joypad_buttons_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	b.buttons = A | START | UP                               // Up is pressed, but not selected
+	gb.bus_write(&amp;b, 0xFF00, 0x10)
+	testing.expect_value(t, gb.bus_read(&amp;b, 0xFF00), 0xD6)   // 1101 0110: Start and A are 0
+	b.buttons = 0
+	testing.expect_value(t, gb.bus_read(&amp;b, 0xFF00), 0xDF)   // let go: back to 1s
+}
+
+@(test)
+joypad_both_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	b.buttons = RIGHT | B
+	gb.bus_write(&amp;b, 0xFF00, 0x00)                           // both selected
+	testing.expect_value(t, gb.bus_read(&amp;b, 0xFF00), 0xCC)   // 1100 1100: Right and B share bits
+}
+
+@(test)
+joypad_read_only_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	gb.bus_write(&amp;b, 0xFF00, 0x2A)                           // the game can't change bits 0-3, or 6-7
+	testing.expect_value(t, gb.bus_read(&amp;b, 0xFF00), 0xEF)
+}
+
+// A tiny game: select the d-pad, read it, and scroll the background by what's pressed.
+@(test)
+joypad_game_test :: proc(t: ^testing.T) {
+	prog := [?]u8{
+		0x3E, 0x20,        // LD A, 20       select the d-pad
+		0xE0, 0x00,        // LDH [FF00], A
+		0xF0, 0x00,        // LDH A, [FF00]  read it
+		0x2F,              // CPL            now 1 means pressed
+		0xE6, 0x0F,        // AND 0F         keep the 4 buttons
+		0xE0, 0x42,        // LDH [FF42], A  SCY = what's pressed
+		0x18, 0xF3,        // JR back to the start
+	}
+	b := gb.Bus{rom = prog[:]}
+	cpu := gb.Cpu{bus = &amp;b}
+	b.buttons = DOWN
+	for _ in 0..&lt;20 do gb.step(&amp;cpu)
+	testing.expect_value(t, b.io[SCY], DOWN)
+	b.buttons = UP | RIGHT
+	for _ in 0..&lt;20 do gb.step(&amp;cpu)
+	testing.expect_value(t, b.io[SCY], UP | RIGHT)
+}</code></pre>
+<p>All 131 tests should pass. Look at the last test: it's a real program reading the joypad the way games do, and scrolling the screen by what's pressed.</p>
+
+<h2>The keyboard</h2>
+<p>For step 6, raylib's <code>rl.IsKeyDown(.RIGHT)</code> is <code>true</code> while a key is held. Use one <code>if</code> per button, setting its bit with <code>|=</code>. A common layout:</p>
+<table>
+<tr><th>Game Boy</th><th>Key</th><th>raylib</th></tr>
+<tr><td>D-pad</td><td>the arrow keys</td><td><code>.RIGHT</code> <code>.LEFT</code> <code>.UP</code> <code>.DOWN</code></td></tr>
+<tr><td>A</td><td>X</td><td><code>.X</code></td></tr>
+<tr><td>B</td><td>Z</td><td><code>.Z</code></td></tr>
+<tr><td>Select</td><td>Backspace</td><td><code>.BACKSPACE</code></td></tr>
+<tr><td>Start</td><td>Enter</td><td><code>.ENTER</code></td></tr>
+</table>
+<p>The CPU test ROMs never read the joypad, so you won't see anything happen yet. To check it, print <code>b.buttons</code> in hex while you press keys, then remove the print.</p>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://gbdev.io/pandocs/Joypad_Input.html">Pan Docs: Joypad Input</a>. It's short. Read the note about games reading the register several times in a row, and why.</p>
+
+<div class="callout ask"><strong>Stuck or curious?</strong> Ask me anything, or say "check it" after any step. Next time: trying a real game, and finding out what's still missing.</div>
+
+<nav class="course"><a href="0028-dma-and-palettes.html">← Lesson 28: DMA and palettes</a><a href="../reference/glossary.html">Glossary</a><span>Lesson 30: a real game →</span></nav>
+</main></body></html>

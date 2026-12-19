@@ -22,7 +22,7 @@ Work in progress. The CPU is complete and passes all of Blargg's CPU tests; grap
 | Interrupts and HALT | done |
 | Timer | done |
 | Graphics (PPU) | started: background, 8 × 8 sprites, palettes, OAM DMA, LY and VBlank |
-| Joypad input | not started |
+| Joypad input | done (keyboard: arrows, X, Z, Enter, Backspace) |
 | Cartridge banking (MBC1/3/5) | not started |
 | Sound (APU) | not started |
 
@@ -41,7 +41,7 @@ You need the [Odin compiler](https://odin-lang.org/docs/install/). From the `cod
 odin run . -- path/to/rom.gb
 ```
 
-This opens a window showing the background layer (Esc closes it). Anything the ROM sends to the serial port is printed in the terminal, which is how test ROMs report their results:
+This opens a window showing the background and sprites (Esc closes it). The arrow keys are the d-pad, X is A, Z is B, Enter is Start and Backspace is Select. Anything the ROM sends to the serial port is printed in the terminal, which is how test ROMs report their results:
 
 ```
 06-ld r,r
