@@ -18,7 +18,7 @@ main :: proc() {
         }
         defer delete(data, context.allocator)
 
-
+        green_palette := true
         b := Bus{rom = data[:]}
         cpu := Cpu{bus = &b}
         cpu.r.pc = 0x0100
@@ -32,6 +32,7 @@ main :: proc() {
         for !rl.WindowShouldClose() {
             b.buttons = read_keys()
             // if b.buttons != 0 do fmt.printfln("%02X", b.buttons) // prints out the buttons pressed
+            if rl.IsKeyPressed(.G) do green_palette = !green_palette
             run_frame(&cpu)
             // b.io[BGP] = 0x1B // background reversed: dark screen, light text
             // b.io[OBP0] = 0x1B // light letters (0xE4 for dark; 0 makes them invisible)
@@ -43,7 +44,7 @@ main :: proc() {
             //     b.oam[i*4 + 2] = u8(letter)
             // }
             rl.BeginDrawing()
-            draw_screen(&b)
+            draw_screen(&b, green_palette)
             rl.EndDrawing()
         }
 
@@ -79,5 +80,6 @@ read_keys :: proc() -> u8 {
 
     if rl.IsKeyDown(.BACKSPACE) do buttons |= SELECT
     if rl.IsKeyDown(.ENTER) do buttons |= START
+
     return buttons
 }

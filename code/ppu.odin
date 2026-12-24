@@ -14,6 +14,20 @@ SCREEN_W    :: 160
 SCREEN_H    :: 144
 SCALE       :: 4
 
+GREEN_COLORS :: [4]rl.Color{
+        {224, 248, 208, 255},
+        {136, 192, 112, 255},
+        { 52, 104,  86, 255},
+        {  8,  24,  32, 255},
+    }
+
+BW_COLORS :: [4]rl.Color{
+        {255, 255, 255, 255},
+        {170, 170, 170, 255},
+        { 85, 85,  85, 255},
+        {  0,  0,  0, 255},
+    }
+
 tile_pixel :: proc(b: ^Bus, tile: int, x, y: u8) -> u8{ // It returns the shade, 0 to 3
     addr := u16(tile) * 16 + u16(y)*2
     low_byte := b.vram[addr]
@@ -61,13 +75,8 @@ print_screen ::proc(b: ^Bus) {
     }
 }
 
-draw_screen :: proc(b: ^Bus) {
-    colors := [4]rl.Color{
-        {224, 248, 208, 255},
-        {136, 192, 112, 255},
-        { 52, 104,  86, 255},
-        {  8,  24,  32, 255},
-    }
+draw_screen :: proc(b: ^Bus, green_palette := true) {
+    colors := green_palette ? GREEN_COLORS : BW_COLORS
     for y in 0..<SCREEN_H{
         for x in 0..<SCREEN_W{
             rl.DrawRectangle(i32(x * SCALE),i32(y * SCALE), SCALE, SCALE, colors[screen_pixel(b, u8(x), u8(y))])

@@ -4,9 +4,9 @@ A Game Boy (DMG) emulator written in [Odin](https://odin-lang.org), built from s
 
 Named after Dvalin (or Dvalinn), a dwarf craftsman of Norse myth, as a nod to Odin. Formerly known as gbOdin.
 
-<img src="assets/tetris.png" alt="Tetris running in the emulator: a T piece falling into the well, with the score, level and lines on the right" width="320">
+<img src="assets/tetris.png" alt="Tetris running in the emulator in shades of green: a Z piece falling into the well, with the score, level and lines on the right" width="320"> <img src="assets/tetris-bw.png" alt="The same game a moment later, in black and white" width="320">
 
-*Tetris, playable with the keyboard.*
+*Tetris, playable with the keyboard. The G key switches between green and black and white.*
 
 <img src="assets/dvalin-sprites.png" alt="The emulator window: the text Dvalin - ddayan drawn with sprites, above the result of a CPU test ROM, 06-ld r,r, Passed" width="320"> <img src="assets/dvalin-palettes-reversed.png" alt="The same screen with both palettes reversed: light text on a dark background" width="320">
 
@@ -45,7 +45,7 @@ You need the [Odin compiler](https://odin-lang.org/docs/install/). From the `cod
 odin run . -- path/to/rom.gb
 ```
 
-This opens a window showing the background and sprites (Esc closes it). The arrow keys are the d-pad, X is A, Z is B, Enter is Start and Backspace is Select. Anything the ROM sends to the serial port is printed in the terminal, which is how test ROMs report their results:
+This opens a window showing the background and sprites (Esc closes it). The arrow keys are the d-pad, X is A, Z is B, Enter is Start and Backspace is Select. G switches the screen between green and black and white. Anything the ROM sends to the serial port is printed in the terminal, which is how test ROMs report their results:
 
 ```
 06-ld r,r
