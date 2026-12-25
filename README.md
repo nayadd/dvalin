@@ -4,13 +4,13 @@ A Game Boy (DMG) emulator written in [Odin](https://odin-lang.org), built from s
 
 Named after Dvalin (or Dvalinn), a dwarf craftsman of Norse myth, as a nod to Odin. Formerly known as gbOdin.
 
-<img src="assets/tetris.png" alt="Tetris running in the emulator in shades of green: a Z piece falling into the well, with the score, level and lines on the right" width="320"> <img src="assets/tetris-bw.png" alt="The same game a moment later, in black and white" width="320">
-
-*Tetris, playable with the keyboard. The G key switches between green and black and white.*
-
-<img src="assets/super-mario-land.png" alt="Super Mario Land running in the emulator: Mario jumping in World 1-1, with the level scrolled to the right and a pipe coming into view" width="320">
+<img src="assets/super-mario-land.gif" alt="Super Mario Land running in the emulator: Mario runs and jumps through World 1-1 as the level scrolls under a fixed score bar" width="320">
 
 *Super Mario Land, the first game that needs bank switching. The level scrolls under a fixed score bar, because the game changes the scroll position partway down every frame.*
+
+<img src="assets/tetris-palettes.gif" alt="Tetris running in the emulator, with the screen switching between shades of green and black and white" width="320">
+
+*Tetris, playable with the keyboard. The G key switches between green and black and white.*
 
 <img src="assets/dvalin-sprites.png" alt="The emulator window: the text Dvalin - ddayan drawn with sprites, above the result of a CPU test ROM, 06-ld r,r, Passed" width="320"> <img src="assets/dvalin-palettes-reversed.png" alt="The same screen with both palettes reversed: light text on a dark background" width="320">
 
