@@ -18,12 +18,17 @@ Bus :: struct{
     div_cycles:  int,        // cycles not yet turned into a DIV tick
     tima_cycles: int,        // cycles not yet turned into a TIMA tick
     ly_cycles:   int,
-    buttons:     u8          // buttons being pressed
+    buttons:     u8,         // buttons being pressed
+    rom_bank:    u8
 }
 
 bus_read :: proc(b: ^Bus, addr: u16) -> u8 {
     switch addr{
-        case 0x0000..=0x7FFF: if int(addr) < len(b.rom) do return b.rom[addr]
+        case 0x0000..=0x3FFF: if int(addr) < len(b.rom) do return b.rom[addr]
+        case 0x4000..=0x7FFF: bank := int(b.rom_bank)
+                              if bank == 0 do bank = 1
+                              offset := bank * 0x4000 + int(addr - 0x4000)
+                              if offset < len(b.rom) do return b.rom[offset]
         case 0x8000..=0x9FFF: return b.vram[addr - 0x8000]
         case 0xA000..=0xBFFF: return b.eram[addr - 0xA000]
         case 0xC000..=0xDFFF: return b.wram[addr - 0xC000]
@@ -41,6 +46,7 @@ bus_read :: proc(b: ^Bus, addr: u16) -> u8 {
 
 bus_write :: proc(b: ^Bus, addr: u16, v:u8) {
     switch addr{
+        case 0x2000..=0x3FFF: b.rom_bank = v & 0x1F
         case 0x0000..=0x7FFF: // MBC bank switching goes here
         case 0x8000..=0x9FFF: b.vram[addr - 0x8000] = v
         case 0xA000..=0xBFFF: b.eram[addr - 0xA000] = v

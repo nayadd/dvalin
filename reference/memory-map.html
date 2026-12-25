@@ -4,7 +4,7 @@
 <table>
 <tr><th>Range</th><th>Size</th><th>What</th><th>Notes</th></tr>
 <tr><td><code>0000–3FFF</code></td><td>16 KiB</td><td>ROM bank 00</td><td>Fixed. Cartridge header at <code>0100–014F</code>.</td></tr>
-<tr><td><code>4000–7FFF</code></td><td>16 KiB</td><td>ROM bank 01–NN</td><td>Switchable via an MBC. Tetris has no MBC: it's just bank 1.</td></tr>
+<tr><td><code>4000–7FFF</code></td><td>16 KiB</td><td>ROM bank 01–NN</td><td>Switchable via an MBC. On MBC1, writing to <code>2000–3FFF</code> picks the bank (5 bits, 0 means 1). Tetris has no MBC: it's just bank 1.</td></tr>
 <tr><td><code>8000–9FFF</code></td><td>8 KiB</td><td>VRAM</td><td>Tile data and tile maps.</td></tr>
 <tr><td><code>A000–BFFF</code></td><td>8 KiB</td><td>External RAM</td><td>On the cartridge, if any (save games).</td></tr>
 <tr><td><code>C000–DFFF</code></td><td>8 KiB</td><td>Work RAM (WRAM)</td><td></td></tr>

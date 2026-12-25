@@ -1,0 +1,165 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Lesson 30 · Switching banks</title>
+<link rel="stylesheet" href="../assets/style.css"><script src="../assets/quiz.js"></script></head><body><main>
+<div class="kicker">Lesson 30 · Milestone: bigger games</div>
+<h1>A window into a bigger cartridge</h1>
+<p class="lede">Super Mario Land is 64 KB, and the CPU can only see 32 KB of cartridge. Today you add the chip that makes up the difference, and Mario starts. About 25 minutes.</p>
+
+<h2>The problem</h2>
+<p>Addresses <code>0000–7FFF</code> are all the space a cartridge gets for its program: 32 KB. Tetris fits. For anything bigger, the cartridge has an extra chip, a <strong>memory bank controller</strong>, or MBC. The first and simplest is <strong>MBC1</strong>.</p>
+<p>It cuts the ROM into <strong>banks</strong> of 16 KB (<code>0x4000</code> bytes) and shows the CPU two at a time:</p>
+<table>
+<tr><th>Address</th><th>Shows</th></tr>
+<tr><td><code>0000–3FFF</code></td><td>always bank 0</td></tr>
+<tr><td><code>4000–7FFF</code></td><td>whichever bank the game picked: a movable window</td></tr>
+</table>
+<p>Think of the ROM as a long page, and the window as the part you've scrolled to.</p>
+
+<h2>Writing to read-only memory</h2>
+<p>How does a game pick a bank? It <strong>writes to a ROM address</strong>. The ROM can't change, but the MBC sees the write and treats it as a message. Any address from <code>2000</code> to <code>3FFF</code> means "put this bank in the window":</p>
+<pre><code>LD A, 2
+LD [2000], A     ; bank 2 is now at 4000–7FFF</code></pre>
+<p>Your <code>bus_write</code> ignores that today, so the window never moves from bank 1.</p>
+<p>The register that holds the bank number has two rules:</p>
+<ul>
+<li><strong>It's 5 bits wide.</strong> The upper 3 bits of the written byte are thrown away.</li>
+<li><strong>0 means 1.</strong> Bank 0 is always visible in the lower half, so asking for it in the window gives you bank 1. It's also why the window shows bank 1 when the game starts: the register is 0 at power-on.</li>
+</ul>
+
+<h2>Finding the byte</h2>
+<p>When the game reads <code>addr</code> in the window, you need its position in the whole ROM file. In Ruby:</p>
+<pre><code>offset = bank * 0x4000 + (addr - 0x4000)
+rom[offset]</code></pre>
+<p>That's where the bank starts, plus how far into the window you are. For bank 2, address <code>4005</code> is byte <code>0x8005</code> of the file.</p>
+<p>In Ruby, integers grow as needed. In Odin, watch the type: bank 4 starts at <code>0x10000</code>, which <strong>doesn't fit in a <code>u16</code></strong> and would wrap around to 0. Convert to <code>int</code> before multiplying, not after.</p>
+<p class="sidenote">From Pan Docs: <a href="https://gbdev.io/pandocs/MBC1.html">MBC1</a>. We're leaving out what Super Mario Land doesn't need: the second register at <code>4000–5FFF</code> (for ROMs of 1 MB and up, or 32 KB of RAM), the mode switch at <code>6000–7FFF</code>, turning cartridge RAM on and off at <code>0000–1FFF</code>, and what happens when a game asks for a bank it doesn't have.</p>
+
+<h2>Check yourself</h2>
+<div data-quiz="mbc"></div>
+<script>
+window.QUIZZES={mbc:[
+ {q:"Bank 3 is in the window. Where in the ROM file is address <code>4010</code>?",options:["<code>0x4010</code>","<code>0xC010</code>","<code>0x10010</code>","<code>0x3010</code>"],answer:1,why:"3 * 0x4000 is 0xC000, plus 0x10 into the window."},
+ {q:"The game writes <code>0x43</code> to <code>2000</code>. Which bank does it get?",options:["67","1","3","4"],answer:2,why:"0x43 is 010 00011. The low 5 bits are 3."},
+ {q:"Bank 2 is in the window, and the game reads <code>0150</code>. Which bank does the byte come from?",options:["Bank 0","Bank 1","Bank 2","It depends on the last write"],answer:0,why:"0000–3FFF always shows bank 0. Only the window moves."},
+ {q:"The game writes 2 to <code>2000</code>. What changes in the ROM?",options:["Byte 2000 becomes 2","Bank 2 is copied over bank 1","The first byte of bank 2","Nothing"],answer:3,why:"The write only sets the bank number. No bytes move, and the ROM never changes."},
+ {q:"In Odin, <code>bank</code> is a <code>u16</code> holding 4. What's <code>bank * 0x4000</code>?",options:["<code>0x10000</code>","0","<code>0xFFFF</code>","A crash"],answer:1,why:"0x10000 needs 17 bits. The top one is lost and 0 is left, so you'd read bank 0."}
+]};
+</script>
+
+<h2>Your task</h2>
+<div class="task">
+<h3>Move the window</h3>
+<p>Everything happens in <code>bus.odin</code>.</p>
+<ol>
+<li>Save the tests below as <code>code/tests/mbc1_test.odin</code>.</li>
+<li>Add <code>rom_bank: u8</code> to <code>Bus</code>.</li>
+<li>In <code>bus_write</code>, add a case for <code>0x2000..=0x3FFF</code>, above the ROM one, that stores the low 5 bits of <code>v</code>.</li>
+<li>In <code>bus_read</code>, split the ROM case in two. <code>0x0000..=0x3FFF</code> stays as it is now. <code>0x4000..=0x7FFF</code> works out the offset and reads from there.</li>
+<li>Run the tests in order: <code>mbc1_start_test</code>, <code>mbc1_switch_test</code>, <code>mbc1_bank_zero_test</code>, <code>mbc1_five_bits_test</code>, <code>mbc1_range_test</code>, then <code>mbc1_game_test</code>.</li>
+<li>Run Super Mario Land.</li>
+</ol>
+<p class="sidenote">Hint for step 4: keep the "is it inside the ROM?" check, but with the offset in place of the address. Many of your older tests use tiny ROMs, and rely on it.</p>
+<p class="sidenote">Hint for the "0 means 1" rule: every field in <code>Bus</code> starts at 0. If you apply the rule when you <em>read</em>, the starting bank is right without any setup.</p>
+</div>
+<pre><code>package tests
+import "core:testing"
+import gb ".."
+
+// A cartridge where every byte holds its own bank number: bank 0 is all 0s, bank 1 all 1s...
+banked_rom :: proc(banks: int) -&gt; []u8 {
+	rom := make([]u8, banks * 0x4000)
+	for i in 0..&lt;len(rom) do rom[i] = u8(i / 0x4000)
+	return rom
+}
+
+@(test)
+mbc1_start_test :: proc(t: ^testing.T) {
+	rom := banked_rom(4); defer delete(rom)
+	b := gb.Bus{rom = rom}
+	testing.expect_value(t, gb.bus_read(&amp;b, 0x0000), 0)      // the fixed half
+	testing.expect_value(t, gb.bus_read(&amp;b, 0x3FFF), 0)
+	testing.expect_value(t, gb.bus_read(&amp;b, 0x4000), 1)      // the window starts on bank 1
+	testing.expect_value(t, gb.bus_read(&amp;b, 0x7FFF), 1)
+}
+
+@(test)
+mbc1_switch_test :: proc(t: ^testing.T) {
+	rom := banked_rom(32); defer delete(rom)
+	b := gb.Bus{rom = rom}
+	for bank in 1..&lt;32 {
+		gb.bus_write(&amp;b, 0x2000, u8(bank))
+		testing.expect_value(t, gb.bus_read(&amp;b, 0x4000), u8(bank))   // first byte of the window
+		testing.expect_value(t, gb.bus_read(&amp;b, 0x7FFF), u8(bank))   // and the last
+		testing.expect_value(t, gb.bus_read(&amp;b, 0x3FFF), 0)          // bank 0 never moves
+	}
+}
+
+@(test)
+mbc1_bank_zero_test :: proc(t: ^testing.T) {
+	rom := banked_rom(4); defer delete(rom)
+	b := gb.Bus{rom = rom}
+	gb.bus_write(&amp;b, 0x2000, 3)
+	gb.bus_write(&amp;b, 0x2000, 0)                              // asking for bank 0 gives bank 1
+	testing.expect_value(t, gb.bus_read(&amp;b, 0x4000), 1)
+}
+
+@(test)
+mbc1_five_bits_test :: proc(t: ^testing.T) {
+	rom := banked_rom(4); defer delete(rom)
+	b := gb.Bus{rom = rom}
+	gb.bus_write(&amp;b, 0x2000, 0xE2)                           // 111 00010: only the low 5 bits count
+	testing.expect_value(t, gb.bus_read(&amp;b, 0x4000), 2)
+	gb.bus_write(&amp;b, 0x2000, 0x20)                           // 001 00000: the low 5 bits are 0
+	testing.expect_value(t, gb.bus_read(&amp;b, 0x4000), 1)
+}
+
+@(test)
+mbc1_range_test :: proc(t: ^testing.T) {
+	rom := banked_rom(4); defer delete(rom)
+	b := gb.Bus{rom = rom}
+	gb.bus_write(&amp;b, 0x3FFF, 2)                              // any address from 2000 to 3FFF works
+	testing.expect_value(t, gb.bus_read(&amp;b, 0x4000), 2)
+	gb.bus_write(&amp;b, 0x1FFF, 3)                              // these two aren't the bank register
+	gb.bus_write(&amp;b, 0x4000, 3)
+	testing.expect_value(t, gb.bus_read(&amp;b, 0x4000), 2)
+	testing.expect_value(t, rom[0x3FFF], 0)                  // and the ROM itself never changes
+	testing.expect_value(t, rom[0x4000], 1)
+}
+
+// A tiny game: switch to bank 2, then call a function that lives there.
+@(test)
+mbc1_game_test :: proc(t: ^testing.T) {
+	rom := make([]u8, 4 * 0x4000); defer delete(rom)
+	main_code := [?]u8{
+		0x3E, 0x02,        // LD A, 2
+		0xEA, 0x00, 0x20,  // LD [2000], A   put bank 2 in the window
+		0xCD, 0x00, 0x40,  // CALL 4000
+	}
+	copy(rom[:], main_code[:])
+	for bank in 1..&lt;4 {                                      // the same function in banks 1 to 3...
+		at := bank * 0x4000
+		rom[at], rom[at + 1], rom[at + 2] = 0x06, u8(bank * 0x11), 0xC9   // LD B, 11/22/33 · RET
+	}
+	b := gb.Bus{rom = rom}
+	cpu := gb.Cpu{bus = &amp;b}
+	cpu.r.sp = 0xFFFE
+	for _ in 0..&lt;5 do gb.step(&amp;cpu)
+	testing.expect_value(t, cpu.r.b, 0x22)                   // ...and we want the one in bank 2
+	testing.expect_value(t, cpu.r.pc, 0x0008)                // back home, in bank 0
+}</code></pre>
+<p>All 137 tests should pass. Two of the new ones, <code>mbc1_start_test</code> and <code>mbc1_bank_zero_test</code>, pass before you start, because your window is stuck on bank 1. They're there to make sure it still starts there when you're done.</p>
+
+<h2>What the crash was</h2>
+<p>If you ran Mario before this lesson, you saw green and black stripes. The game had jumped into the wrong bank and run bytes that weren't meant to be code, until it reached an <code>FF</code>: <code>RST 38</code>, a call to address <code>0038</code>. In this ROM, the byte at <code>0038</code> is also <code>FF</code>, so it called itself forever. Each call pushed the return address <code>0039</code>, and the stack grew down through all of memory, VRAM included. The stripes are the bytes <code>39</code> and <code>00</code>, drawn as tiles.</p>
+<p>You'll see this pattern again. Stripes and PC at <code>0038</code> nearly always mean the CPU ran something that wasn't code.</p>
+
+<h2>What you'll see</h2>
+<p>The title screen, then World 1-1 with Start. You can run and jump, but one thing is wrong: <strong>the level doesn't scroll properly</strong> when Mario moves right.</p>
+<p>That's expected. The score at the top stays still while the level below it moves, so the game changes the scroll position partway down the screen, on every frame. It asks for an interrupt at a certain line to do it, and Dvalin doesn't send that one yet. It also draws the whole screen at once, with a single scroll position. That's the next lesson.</p>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://gbdev.io/pandocs/MBC1.html">Pan Docs: MBC1</a>. Read up to the end of "2000–3FFF — ROM Bank Number". For how a cartridge says which chip it has, see <a href="https://gbdev.io/pandocs/The_Cartridge_Header.html#0147--cartridge-type">byte 0147 of the header</a>.</p>
+
+<div class="callout ask"><strong>Stuck or curious?</strong> Ask me anything, or say "check it" after any step. Next time: making the level scroll, with the STAT interrupt and drawing line by line.</div>
+
+<nav class="course"><a href="0029-the-joypad.html">← Lesson 29: the joypad</a><a href="../reference/glossary.html">Glossary</a><span>Lesson 31: scrolling by line →</span></nav>
+</main></body></html>

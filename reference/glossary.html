@@ -51,6 +51,8 @@
 <tr><td>IE, IF</td><td>Interrupt enable (<code>FFFF</code>, set by the game) and interrupt flag (<code>FF0F</code>, set by hardware): one bit per interrupt. Handlers are at <code>0x40 + bit * 8</code>.</td></tr>
 <tr><td>IME</td><td>Interrupt master enable: one flag in the CPU. DI clears it and EI sets it.</td></tr>
 <tr><td>ROM (cartridge)</td><td>The program bytes, mapped from <code>0000</code>. Execution starts at <code>0100</code>, after the boot program.</td></tr>
+<tr><td>Bank</td><td>A 16 KB (<code>0x4000</code>) piece of a cartridge ROM. Bank 0 is always at <code>0000–3FFF</code>, and <code>4000–7FFF</code> shows one of the others.</td></tr>
+<tr><td>MBC, MBC1</td><td>Memory bank controller: the cartridge chip that switches banks. Games control it by writing to ROM addresses. Byte <code>0147</code> of the ROM says which one a cartridge has.</td></tr>
 <tr><td>Rotate</td><td>Move every bit one place left or right. The bit that falls off goes into C and, in RLCA and RRCA, wraps to the other end. In RLA and RRA, the old C fills the empty end.</td></tr>
 <tr><td>RST</td><td>"Restart": a one-byte CALL to one of eight fixed addresses, <code>00</code> to <code>38</code>.</td></tr>
 </table>
