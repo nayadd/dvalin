@@ -15,6 +15,8 @@ SCREEN_H    :: 144
 SCALE       :: 4
 STAT        :: 0x41 
 LYC         :: 0x45
+WY          :: 0x4A
+WX          :: 0x4B
 
 GREEN_COLORS :: [4]rl.Color{
         {224, 248, 208, 255},
@@ -47,13 +49,7 @@ bg_pixel :: proc(b: ^Bus, x, y: u8) -> u8{
     px := x + b.io[SCX]
     py := y + b.io[SCY]
 
-    map_base := b.io[LCDC] & 0x08 != 0 ? 0x1C00 : 0x1800
-
-    entry := (u16(py)/8) * 32 + (u16(px)/8) + u16(map_base)
-    tile := int(b.vram[entry])
-    tile += (b.io[LCDC] & 0x10 == 0) && (tile < 128) ? 256 : 0
-        
-    return tile_pixel(b, tile, px%8, py%8)
+    return map_pixel(b, 0x08, px, py)
 }
 
 
@@ -133,7 +129,8 @@ sprite_pixel :: proc(b: ^Bus, i: int, x, y: u8) -> u8 { // the shade of sprite i
 }
 
 screen_pixel :: proc(b: ^Bus, x, y: u8) -> u8{
-    bg := bg_pixel(b, x, y)
+    bg := in_window(b, x,y) ? window_pixel(b, x, y) : bg_pixel(b, x, y)
+
     bg_shade := palette_shade(b.io[BGP], bg)
 
     if (b.io[LCDC] & 0x02 == 0) {
@@ -164,4 +161,26 @@ draw_line :: proc(b: ^Bus, y: u8) {
     for x in 0..<SCREEN_W {
         b.screen[y][x] = screen_pixel(b, u8(x), y)
     }
+}
+
+map_pixel :: proc(b: ^Bus, map_bit, px, py: u8) -> u8 {
+    map_base := b.io[LCDC] & map_bit != 0 ? 0x1C00 : 0x1800
+
+    entry := (u16(py)/8) * 32 + (u16(px)/8) + u16(map_base)
+    tile := int(b.vram[entry])
+    tile += (b.io[LCDC] & 0x10 == 0) && (tile < 128) ? 256 : 0
+        
+    return tile_pixel(b, tile, px%8, py%8)
+}
+
+in_window :: proc(b: ^Bus, x, y: u8) -> bool{
+    if (x + 7 < b.io[WX]) || (y < b.io[WY]) || (b.io[LCDC] & 0x20 == 0) do return false
+    return true
+}
+
+window_pixel :: proc(b: ^Bus, x, y: u8) -> u8 {
+    px := x + 7 - b.io[WX]
+    py := y - b.io[WY]
+
+    return map_pixel(b, 0x40, px, py)
 }

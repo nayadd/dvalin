@@ -38,6 +38,7 @@
 <tr><td>DIV, TIMA, TMA, TAC</td><td>The timer, at <code>FF04</code>–<code>FF07</code>. DIV ticks every 256 cycles. TIMA ticks at the speed TAC sets and, on overflow, reloads from TMA and requests interrupt bit 2.</td></tr>
 <tr><td>Tile</td><td>An 8 × 8 image, 2 bits per pixel, 16 bytes. Tile <code>n</code> is at <code>0x8000 + n * 16</code>. In the 2 bytes of each row, the first holds the low bit of every pixel, and bit 7 is the leftmost.</td></tr>
 <tr><td>Background map</td><td>32 × 32 tile numbers, one byte each, at <code>9800</code> or <code>9C00</code> (LCDC bit 3). The screen shows 160 × 144 of its 256 × 256 pixels, from (SCX, SCY).</td></tr>
+<tr><td>Window</td><td>A second background layer, on top of the first, that doesn't scroll. Its corner is at line WY (<code>FF4A</code>) and column WX - 7 (<code>FF4B</code>), and it covers everything right of and below that. LCDC bit 5 turns it on, and bit 6 picks its map.</td></tr>
 <tr><td>LCDC</td><td>LCD control, at <code>FF40</code>. Bit 3: which map. Bit 4: tiles from <code>8000</code> (1) or the 8800 method (0), where tiles 0 to 127 are at <code>9000</code>.</td></tr>
 <tr><td>Frame</td><td>One complete redraw of the screen: 154 lines of 456 cycles, 70224 in all, about 59.7 times a second.</td></tr>
 <tr><td>LY</td><td>The line being drawn, 0 to 153, at <code>FF44</code>. Goes up every 456 cycles. Read-only, and 0 while the screen is off.</td></tr>

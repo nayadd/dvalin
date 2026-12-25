@@ -4,9 +4,9 @@ A Game Boy (DMG) emulator written in [Odin](https://odin-lang.org), built from s
 
 Named after Dvalin (or Dvalinn), a dwarf craftsman of Norse myth, as a nod to Odin. Formerly known as gbOdin.
 
-<img src="assets/super-mario-land.gif" alt="Super Mario Land running in the emulator: Mario runs and jumps through World 1-1 as the level scrolls under a fixed score bar" width="320">
+<img src="assets/super-mario-land.gif" alt="Super Mario Land running in the emulator: Mario runs and jumps through World 1-1 as the level scrolls under a fixed score bar" width="320"> <img src="assets/super-mario-land-pause.png" alt="The game paused, with a PAUSE box in the bottom right corner" width="320">
 
-*Super Mario Land, the first game that needs bank switching. The level scrolls under a fixed score bar, because the game changes the scroll position partway down every frame.*
+*Super Mario Land, the first game that needs bank switching. The level scrolls under a fixed score bar, because the game changes the scroll position partway down every frame. On the right, the PAUSE box is drawn on the window, a second layer on top of the background.*
 
 <img src="assets/tetris-palettes.gif" alt="Tetris running in the emulator, with the screen switching between shades of green and black and white" width="320">
 
@@ -18,7 +18,7 @@ Named after Dvalin (or Dvalinn), a dwarf craftsman of Norse myth, as a nod to Od
 
 ## Status
 
-Work in progress. The CPU is complete and passes all of Blargg's CPU tests, and **Tetris is playable**. Super Mario Land runs and scrolls, thanks to MBC1 bank switching and line-by-line drawing. The window layer, save RAM and sound come next.
+Work in progress. The CPU is complete and passes all of Blargg's CPU tests, and **Tetris is playable**. Super Mario Land runs and scrolls, thanks to MBC1 bank switching and line-by-line drawing. Save RAM and sound come next.
 
 | Part | Status |
 |---|---|
@@ -29,7 +29,7 @@ Work in progress. The CPU is complete and passes all of Blargg's CPU tests, and 
 | Blargg's `cpu_instrs` test ROMs | all 11 pass |
 | Interrupts and HALT | done |
 | Timer | done |
-| Graphics (PPU) | started: background, 8 × 8 sprites, palettes, OAM DMA, VBlank, the LYC interrupt, line-by-line drawing |
+| Graphics (PPU) | started: background, window, 8 × 8 sprites, palettes, OAM DMA, VBlank, the LYC interrupt, line-by-line drawing |
 | Joypad input | done (keyboard: arrows, X, Z, Enter, Backspace) |
 | Cartridge banking (MBC1/3/5) | started: MBC1 ROM banks, up to 512 KB |
 | Sound (APU) | not started |
