@@ -13,6 +13,8 @@ OBP1        :: 0x49
 SCREEN_W    :: 160
 SCREEN_H    :: 144
 SCALE       :: 4
+STAT        :: 0x41 
+LYC         :: 0x45
 
 GREEN_COLORS :: [4]rl.Color{
         {224, 248, 208, 255},
@@ -79,7 +81,7 @@ draw_screen :: proc(b: ^Bus, green_palette := true) {
     colors := green_palette ? GREEN_COLORS : BW_COLORS
     for y in 0..<SCREEN_H{
         for x in 0..<SCREEN_W{
-            rl.DrawRectangle(i32(x * SCALE),i32(y * SCALE), SCALE, SCALE, colors[screen_pixel(b, u8(x), u8(y))])
+            rl.DrawRectangle(i32(x * SCALE),i32(y * SCALE), SCALE, SCALE, colors[b.screen[y][x]])
         }
     }
 }
@@ -95,6 +97,13 @@ ppu_tick :: proc(b: ^Bus, cycles: int){
         b.ly_cycles -= 456
         b.io[LY] +=1
         if b.io[LY] == 154 { b.io[LY] = 0 }
+        if b.io[LY] < 144 { draw_line(b, b.io[LY]) }
+        if b.io[LY] == b.io[LYC] {
+            b.io[STAT] |= 0x04
+            if b.io[STAT] & 0x40 != 0 {b.io[0x0F] |= 0x02}
+        } else {
+            b.io[STAT] &= ~u8(0x04)
+        }
         if b.io[LY] == 144 { b.io[0x0F] |= 1}
     }
 }
@@ -149,4 +158,10 @@ screen_pixel :: proc(b: ^Bus, x, y: u8) -> u8{
 
 palette_shade :: proc(palette, color: u8) -> u8 {
     return (palette >> (color * 2)) & 0x3
+}
+
+draw_line :: proc(b: ^Bus, y: u8) {
+    for x in 0..<SCREEN_W {
+        b.screen[y][x] = screen_pixel(b, u8(x), y)
+    }
 }

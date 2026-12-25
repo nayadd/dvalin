@@ -19,7 +19,8 @@ Bus :: struct{
     tima_cycles: int,        // cycles not yet turned into a TIMA tick
     ly_cycles:   int,
     buttons:     u8,         // buttons being pressed
-    rom_bank:    u8
+    rom_bank:    u8,
+    screen:      [SCREEN_H][SCREEN_W]u8
 }
 
 bus_read :: proc(b: ^Bus, addr: u16) -> u8 {
@@ -56,6 +57,7 @@ bus_write :: proc(b: ^Bus, addr: u16, v:u8) {
         case 0xFE00..=0xFE9F: b.oam[addr - 0xFE00] = v
         case 0xFF04:          b.io[DIV] = 0
                               b.div_cycles = 0
+        case 0xFF41:          b.io[STAT] = (v & 0x78) | (b.io[STAT] & 0x07)
         case 0xFF44:
         case 0xFF46:          b.io[addr - 0xFF00] = v
                               source := u16(v) << 8

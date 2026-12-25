@@ -1,0 +1,205 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Lesson 31 · Scrolling by line</title>
+<link rel="stylesheet" href="../assets/style.css"><script src="../assets/quiz.js"></script></head><body><main>
+<div class="kicker">Lesson 31 · Milestone: bigger games</div>
+<h1>Two scrolls on one screen</h1>
+<p class="lede">Mario's level moves, but his score stays put, and there's only one scroll register. Today you learn the trick behind it, and the level scrolls. About 35 minutes.</p>
+
+<h2>The trick</h2>
+<p>The Game Boy draws the screen from top to bottom, one line at a time. The scroll registers aren't read once per picture. They're read <strong>as each line is drawn</strong>. So a game can change SCX halfway down, and only the lines below will move:</p>
+<table>
+<tr><th>When</th><th>The game sets</th><th>Result</th></tr>
+<tr><td>VBlank, before line 0</td><td><code>SCX = 0</code></td><td>the score bar stays still</td></tr>
+<tr><td>once the bar is drawn</td><td><code>SCX = where Mario is</code></td><td>the level below it scrolls</td></tr>
+</table>
+<p>It does that on every frame, 60 times a second. Dvalin is missing two things to make it work:</p>
+<ol>
+<li><strong>A way to tell the game</strong> which line the screen has reached.</li>
+<li><strong>Drawing line by line.</strong> <code>draw_screen</code> draws all 144 lines after the frame is over, with whatever SCX happens to hold then.</li>
+</ol>
+
+<h2>Part 1: an alarm for a line</h2>
+<p>The game writes a line number to <strong>LYC</strong>, at <code>FF45</code>. Whenever LY changes, the hardware compares the two, and reports through <strong>STAT</strong>, at <code>FF41</code>:</p>
+<table>
+<tr><th>STAT bit</th><th>Means</th><th>Who sets it</th></tr>
+<tr><td>6</td><td>"interrupt me when LY equals LYC"</td><td>the game</td></tr>
+<tr><td>2</td><td>LY equals LYC right now</td><td>the hardware</td></tr>
+</table>
+<p>In Ruby, each time LY changes:</p>
+<pre><code>if ly == lyc
+  stat[2] = 1
+  interrupt_flag[1] = 1 if stat[6] == 1    # the STAT interrupt is bit 1
+else
+  stat[2] = 0
+end</code></pre>
+<p>It's an alarm clock: LYC is the time, bit 6 is the on switch, and bit 2 shows that it's that time now. Your interrupt code from Lesson 21 already handles every bit of IF, so requesting bit 1 is enough. The CPU jumps to <code>0048</code> by itself.</p>
+<p>Bits 0 to 2 are read-only. When the game writes STAT, keep your own low 3 bits, and take only bits 3 to 6 from <code>v</code>.</p>
+<p class="sidenote">From Pan Docs: <a href="https://gbdev.io/pandocs/STAT.html">LCD Status Registers</a>. We're leaving out the PPU mode (bits 0–1) and the three interrupts that go with it (bits 3–5). They split each line into smaller steps, and we can add them when a game needs them.</p>
+
+<h2>Part 2: keep a picture</h2>
+<p>Each line has to be drawn at its moment, but raylib draws at the end of the frame. So you need somewhere to keep the lines in between: a <strong>framebuffer</strong>, one shade for every pixel.</p>
+<pre><code>screen: [SCREEN_H][SCREEN_W]u8</code></pre>
+<p>That's 144 rows of 160 bytes, so the row comes first: <code>b.screen[y][x]</code>. The work is then split in two:</p>
+<table>
+<tr><th>Proc</th><th>Runs</th><th>Does</th></tr>
+<tr><td><code>draw_line</code> (new)</td><td>as LY reaches each visible line</td><td>calls <code>screen_pixel</code> for its 160 pixels, and stores the shades</td></tr>
+<tr><td><code>draw_screen</code></td><td>once a frame, as before</td><td>only copies the stored shades to the window</td></tr>
+</table>
+<p>The order matters: <strong>draw the line first, then check LYC</strong>. The interrupt runs after the line is drawn, so a change made at line 15 shows from line 16 on.</p>
+
+<h2>Check yourself</h2>
+<div data-quiz="stat"></div>
+<script>
+window.QUIZZES={stat:[
+ {q:"LYC is 40 and STAT bit 6 is 0. The screen reaches line 40. What happens?",options:["Nothing at all","Bit 2 of STAT turns on, with no interrupt","A STAT interrupt","A VBlank interrupt"],answer:1,why:"Bit 2 always shows the comparison. Bit 6 only decides whether there's an interrupt too."},
+ {q:"STAT is <code>0x04</code>, and the game writes <code>0x40</code>. What does it hold now?",options:["<code>0x40</code>","<code>0x04</code>","<code>0x44</code>","<code>0x00</code>"],answer:2,why:"Bit 6 comes from the game. Bit 2 is read-only, so it stays as it was."},
+ {q:"In Dvalin, the handler for LYC = 15 sets SCX to 8. Which is the first line to move?",options:["0","15","16","The next frame's line 0"],answer:2,why:"Line 15 was already drawn when the interrupt was requested."},
+ {q:"Which one is the pixel 10 across, on line 100?",options:["<code>b.screen[10][100]</code>","<code>b.screen[100][10]</code>","<code>b.screen[1010]</code>","<code>b.screen[100 + 10]</code>"],answer:1,why:"The rows come first: y, then x."},
+ {q:"From Lesson 30: <code>bank</code> is an <code>int</code> holding 0. What's <code>~bank</code>?",options:["1","0","<code>true</code>","-1"],answer:3,why:"~ flips every bit, and an int with all its bits on is -1. To ask \"is it zero?\", use == 0."}
+]};
+</script>
+
+<h2>Your task</h2>
+<div class="task">
+<h3>First, draw line by line</h3>
+<ol>
+<li>Add <code>screen</code> to <code>Bus</code>, as above.</li>
+<li>In <code>ppu.odin</code>, write <code>draw_line :: proc(b: ^Bus, y: u8)</code>.</li>
+<li>In <code>ppu_tick</code>, after LY has its new value, call it. Only lines 0 to 143 are on the screen.</li>
+<li>In <code>draw_screen</code>, take each shade from <code>b.screen</code>, in place of calling <code>screen_pixel</code>.</li>
+<li>Save the tests below as <code>code/tests/stat_test.odin</code>. They won't compile before <code>screen</code> and <code>draw_line</code> exist, which is why they come now. Run <code>draw_line_test</code>, then <code>line_by_line_test</code>.</li>
+</ol>
+<p>Run Tetris here. It should look exactly as it did before.</p>
+<h3>Then, set the alarm</h3>
+<ol start="6">
+<li>Add the constants <code>STAT :: 0x41</code> and <code>LYC :: 0x45</code>.</li>
+<li>In <code>ppu_tick</code>, after drawing the line, compare LY with LYC. Run <code>lyc_flag_test</code>, then <code>lyc_interrupt_test</code>.</li>
+<li>In <code>bus_write</code>, add a <code>0xFF41</code> case above the I/O range. Run <code>stat_write_test</code>.</li>
+<li>Run <code>split_screen_test</code>, then all of them.</li>
+<li>Run Super Mario Land, and walk right.</li>
+</ol>
+<p class="sidenote">Hint for step 7: to turn one bit off and leave the others alone, use <code>&amp;=</code> with a mask that has a 0 only in that place. <code>~</code> can build it for you: <code>~u8(0x04)</code>.</p>
+<p class="sidenote">Hint for step 8: it's two masks joined with <code>|</code>. One keeps bits 3 to 6 of <code>v</code>, and the other keeps bits 0 to 2 of the old value.</p>
+</div>
+<pre><code>package tests
+import "core:testing"
+import gb ".."
+
+STAT :: 0x41
+LYC  :: 0x45
+
+@(test)
+lyc_flag_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	b.io[LCDC] = 0x80                          // the screen is on
+	b.io[LYC] = 3
+	gb.ppu_tick(&amp;b, 456 * 2)
+	testing.expect_value(t, b.io[STAT], 0x00)  // line 2: no match
+	gb.ppu_tick(&amp;b, 456)
+	testing.expect_value(t, b.io[STAT], 0x04)  // line 3: LY == LYC, so bit 2 is on
+	gb.ppu_tick(&amp;b, 456)
+	testing.expect_value(t, b.io[STAT], 0x00)  // line 4: off again
+	testing.expect_value(t, b.io[0x0F], 0)     // nobody asked for an interrupt
+}
+
+@(test)
+lyc_interrupt_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	b.io[LCDC] = 0x80
+	b.io[LYC] = 3
+	b.io[STAT] = 0x40                          // bit 6: interrupt me when LY == LYC
+	b.io[0x0F] = 0x04                          // the timer is already waiting
+	gb.ppu_tick(&amp;b, 456 * 2)
+	testing.expect_value(t, b.io[0x0F], 0x04)  // not yet
+	gb.ppu_tick(&amp;b, 456)
+	testing.expect_value(t, b.io[0x0F], 0x06)  // line 3: bit 1 requested, timer kept
+	testing.expect_value(t, b.io[STAT], 0x44)  // the game's bit 6 is still there
+	b.io[0x0F] = 0
+	gb.ppu_tick(&amp;b, 456)
+	testing.expect_value(t, b.io[0x0F], 0)     // line 4: only once per match
+	testing.expect_value(t, b.io[STAT], 0x40)
+}
+
+@(test)
+stat_write_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	b.io[STAT] = 0x04
+	gb.bus_write(&amp;b, 0xFF41, 0x40)
+	testing.expect_value(t, b.io[STAT], 0x44)  // the game can't clear bit 2...
+	b.io[STAT] = 0x00
+	gb.bus_write(&amp;b, 0xFF41, 0x47)
+	testing.expect_value(t, b.io[STAT], 0x40)  // ...or set bits 0 to 2
+}
+
+// The background is one black column, 8 pixels wide, at the left edge. The rest is white.
+column_scene :: proc(b: ^gb.Bus) {
+	for i in 0..&lt;16 do b.vram[16 + i] = 0xFF             // tile 1: all black
+	for row in 0..&lt;32 do b.vram[0x1800 + row * 32] = 1   // tile 1 down the first column of the map
+	b.io[LCDC] = 0x91                                    // screen on, background on, tiles at 8000
+	b.io[BGP] = 0xE4
+}
+
+@(test)
+draw_line_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	column_scene(&amp;b)
+	gb.draw_line(&amp;b, 10)
+	testing.expect_value(t, b.screen[10][0], 3)     // the column: shade 3
+	testing.expect_value(t, b.screen[10][7], 3)
+	testing.expect_value(t, b.screen[10][8], 0)     // past it
+	testing.expect_value(t, b.screen[9][0], 0)      // other lines aren't touched
+	testing.expect_value(t, b.screen[11][0], 0)
+}
+
+@(test)
+line_by_line_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	column_scene(&amp;b)
+	gb.ppu_tick(&amp;b, 456 * 50)                       // the screen is now at line 50
+	b.io[SCX] = 8                                   // scroll the column out of view
+	gb.ppu_tick(&amp;b, 456 * 93)                       // on to line 143, the last one
+	testing.expect_value(t, b.screen[1][0], 3)
+	testing.expect_value(t, b.screen[50][0], 3)     // drawn before the scroll changed
+	testing.expect_value(t, b.screen[51][0], 0)     // drawn after
+	testing.expect_value(t, b.screen[143][0], 0)
+	b.io[SCX] = 0
+	gb.ppu_tick(&amp;b, 456 * 10)                       // lines 144 to 153: nothing to draw
+	testing.expect_value(t, b.screen[143][0], 0)
+	gb.ppu_tick(&amp;b, 456)
+	testing.expect_value(t, b.io[LY], 0)
+	testing.expect_value(t, b.screen[0][0], 3)      // line 0, at the start of the next frame
+}
+
+// A tiny game with a fixed bar on top: SCX goes to 0 at VBlank, and to 8 at line 16.
+@(test)
+split_screen_test :: proc(t: ^testing.T) {
+	prog: [0x60]u8
+	main_loop := [?]u8{0xFB, 0x76, 0x18, 0xFD}              // EI, then HALT, then JR back to HALT
+	vblank    := [?]u8{0xAF, 0xE0, 0x43, 0xD9}              // XOR A, LDH [FF43], A, RETI
+	stat      := [?]u8{0x3E, 0x08, 0xE0, 0x43, 0xD9}        // LD A, 8, LDH [FF43], A, RETI
+	copy(prog[0x00:], main_loop[:])
+	copy(prog[0x40:], vblank[:])
+	copy(prog[0x48:], stat[:])
+	b := gb.Bus{rom = prog[:], ie = 0x03}                   // VBlank and STAT
+	column_scene(&amp;b)
+	b.io[LYC] = 15
+	b.io[STAT] = 0x40
+	cpu := gb.Cpu{bus = &amp;b}
+	cpu.r.sp = 0xFFFE
+	for _ in 0..&lt;3 do gb.run_frame(&amp;cpu)
+	testing.expect_value(t, b.screen[0][0], 3)              // the bar doesn't scroll
+	testing.expect_value(t, b.screen[15][0], 3)
+	testing.expect_value(t, b.screen[16][0], 0)             // everything below it does
+	testing.expect_value(t, b.screen[143][0], 0)
+}</code></pre>
+<p>All 143 tests should pass. The last one is Mario's trick in 13 bytes of code: a bar of 16 lines that stays still, over a background that moves.</p>
+
+<h2>What you'll see</h2>
+<p>World 1-1 scrolls as Mario walks, and the score, coins and time stay at the top. Watch where the bar meets the sky: that's where SCX changes, on every frame.</p>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://gbdev.io/pandocs/STAT.html">Pan Docs: LCD Status Registers</a>. It's one page. Read LY, LYC and STAT, and skip the "Spurious STAT interrupts" part.</p>
+
+<div class="callout ask"><strong>Stuck or curious?</strong> Ask me anything, or say "check it" after any step. Next time: the window, a second background layer that sits on top of the first.</div>
+
+<nav class="course"><a href="0030-mbc1.html">← Lesson 30: switching banks</a><a href="../reference/glossary.html">Glossary</a><span>Lesson 32: the window →</span></nav>
+</main></body></html>

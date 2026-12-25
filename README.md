@@ -8,9 +8,9 @@ Named after Dvalin (or Dvalinn), a dwarf craftsman of Norse myth, as a nod to Od
 
 *Tetris, playable with the keyboard. The G key switches between green and black and white.*
 
-<img src="assets/super-mario-land.png" alt="Super Mario Land running in the emulator: Mario jumping in World 1-1, with pyramids and palm trees behind him" width="320">
+<img src="assets/super-mario-land.png" alt="Super Mario Land running in the emulator: Mario jumping in World 1-1, with the level scrolled to the right and a pipe coming into view" width="320">
 
-*Super Mario Land, the first game that needs bank switching. It starts and runs, but the level doesn't scroll properly yet.*
+*Super Mario Land, the first game that needs bank switching. The level scrolls under a fixed score bar, because the game changes the scroll position partway down every frame.*
 
 <img src="assets/dvalin-sprites.png" alt="The emulator window: the text Dvalin - ddayan drawn with sprites, above the result of a CPU test ROM, 06-ld r,r, Passed" width="320"> <img src="assets/dvalin-palettes-reversed.png" alt="The same screen with both palettes reversed: light text on a dark background" width="320">
 
@@ -18,7 +18,7 @@ Named after Dvalin (or Dvalinn), a dwarf craftsman of Norse myth, as a nod to Od
 
 ## Status
 
-Work in progress. The CPU is complete and passes all of Blargg's CPU tests, and **Tetris is playable**. Super Mario Land starts, thanks to MBC1 bank switching. Scrolling partway down the screen, save RAM and sound come next.
+Work in progress. The CPU is complete and passes all of Blargg's CPU tests, and **Tetris is playable**. Super Mario Land runs and scrolls, thanks to MBC1 bank switching and line-by-line drawing. The window layer, save RAM and sound come next.
 
 | Part | Status |
 |---|---|
@@ -29,7 +29,7 @@ Work in progress. The CPU is complete and passes all of Blargg's CPU tests, and 
 | Blargg's `cpu_instrs` test ROMs | all 11 pass |
 | Interrupts and HALT | done |
 | Timer | done |
-| Graphics (PPU) | started: background, 8 × 8 sprites, palettes, OAM DMA, LY and VBlank |
+| Graphics (PPU) | started: background, 8 × 8 sprites, palettes, OAM DMA, VBlank, the LYC interrupt, line-by-line drawing |
 | Joypad input | done (keyboard: arrows, X, Z, Enter, Backspace) |
 | Cartridge banking (MBC1/3/5) | started: MBC1 ROM banks, up to 512 KB |
 | Sound (APU) | not started |
