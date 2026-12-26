@@ -18,7 +18,7 @@ Named after Dvalin (or Dvalinn), a dwarf craftsman of Norse myth, as a nod to Od
 
 ## Status
 
-Work in progress. The CPU is complete and passes all of Blargg's CPU tests, and **Tetris is playable**. Super Mario Land runs and scrolls, thanks to MBC1 bank switching and line-by-line drawing. Save RAM and sound come next.
+Work in progress. The CPU is complete and passes all of Blargg's CPU tests, and **Tetris is playable**. Super Mario Land runs and scrolls, thanks to MBC1 bank switching and line-by-line drawing. Games with a battery keep their saves in a `.sav` file. MBC3 (for Pokémon Red) and sound come next.
 
 | Part | Status |
 |---|---|
@@ -31,14 +31,15 @@ Work in progress. The CPU is complete and passes all of Blargg's CPU tests, and 
 | Timer | done |
 | Graphics (PPU) | started: background, window, 8 × 8 sprites, palettes, OAM DMA, VBlank, the LYC interrupt, line-by-line drawing |
 | Joypad input | done (keyboard: arrows, X, Z, Enter, Backspace) |
-| Cartridge banking (MBC1/3/5) | started: MBC1 ROM banks, up to 512 KB |
+| Cartridge banking (MBC1/3/5) | started: MBC1 ROM banks up to 512 KB, and 32 KB of cartridge RAM |
+| Save games | done: battery-backed RAM is kept in a `.sav` file |
 | Sound (APU) | not started |
 
 ### Roadmap
 
 1. ~~Background and sprite rendering~~ done
 2. ~~Joypad input: **Tetris playable**~~ done
-3. MBC1/3/5 and save RAM: Pokémon Red, Link's Awakening
+3. MBC1/3/5 and save RAM: Pokémon Red, Link's Awakening (MBC1 and save RAM done)
 4. Sound
 
 ## Running it
@@ -49,7 +50,7 @@ You need the [Odin compiler](https://odin-lang.org/docs/install/). From the `cod
 odin run . -- path/to/rom.gb
 ```
 
-This opens a window showing the background and sprites (Esc closes it). The arrow keys are the d-pad, X is A, Z is B, Enter is Start and Backspace is Select. G switches the screen between green and black and white. Anything the ROM sends to the serial port is printed in the terminal, which is how test ROMs report their results:
+This opens a window showing the background and sprites (Esc closes it). The arrow keys are the d-pad, X is A, Z is B, Enter is Start and Backspace is Select. G switches the screen between green and black and white. If the cartridge has a battery, its save is written next to the ROM as a `.sav` file when you close the window. Anything the ROM sends to the serial port is printed in the terminal, which is how test ROMs report their results:
 
 ```
 06-ld r,r
@@ -75,6 +76,7 @@ Most tests run a few bytes of machine code through the CPU and check registers, 
 code/           the emulator (package gb)
   cpu.odin      registers, flags, instruction decoding and execution
   bus.odin      the memory map: ROM, VRAM, WRAM, I/O, HRAM
+  save.odin     loads and writes save files
   main.odin     loads a ROM and runs it
   tests/        unit tests (package tests)
 lessons/        the lessons this was built from, one HTML page per step

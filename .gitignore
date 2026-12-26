@@ -3,3 +3,4 @@ roms/
 code/tests.bin
 .DS_Store
 code/gb
+*.sav

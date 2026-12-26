@@ -24,6 +24,13 @@ main :: proc() {
         cpu.r.pc = 0x0100
         cpu.r.sp = 0xFFFE
 
+        save := save_path(path)
+        defer delete(save)
+
+        if has_battery(b.rom) {
+            load_save(&b, save)
+        }
+
         rl.InitWindow(160 * SCALE, 144 * SCALE, "Dvalin")
         defer rl.CloseWindow()
 
@@ -48,6 +55,7 @@ main :: proc() {
             rl.EndDrawing()
         }
 
+       if has_battery(b.rom) do write_save(&b, save) 
     }
     
     return

@@ -1,0 +1,210 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Lesson 33 · Save games</title>
+<link rel="stylesheet" href="../assets/style.css"><script src="../assets/quiz.js"></script></head><body><main>
+<div class="kicker">Lesson 33 · Milestone: bigger games</div>
+<h1>Remember me</h1>
+<p class="lede">So far, Dvalin forgets everything when you close it. Today it learns to keep a save file, the way a cartridge keeps your game with a small battery. About 45 minutes, in two halves you can do on different days.</p>
+
+<h2>RAM inside the cartridge</h2>
+<p>Some cartridges carry their own RAM, which the CPU sees at <code>A000–BFFF</code>. With a battery next to it, that RAM keeps its contents while the Game Boy is off. That's all a save game is: bytes in RAM that never lost power.</p>
+<p>You already have <code>eram</code> for it, 8 KB that's always on. A real cartridge has two more controls. Like the ROM bank, they're <strong>writes to ROM addresses</strong>:</p>
+<table>
+<tr><th>Write to</th><th>Does</th></tr>
+<tr><td><code>0000–1FFF</code></td><td><strong>switches the RAM on</strong> if the low 4 bits are <code>A</code>, and off for anything else</td></tr>
+<tr><td><code>2000–3FFF</code></td><td>picks the ROM bank (Lesson 30)</td></tr>
+<tr><td><code>4000–5FFF</code></td><td>picks the <strong>RAM bank</strong>, 0 to 3: only the low 2 bits count</td></tr>
+</table>
+<h3>The switch</h3>
+<p>The RAM starts <strong>off</strong>. While it's off, reads give <code>FF</code> and writes are lost, but what's stored stays safe. It's a lock on the save: if the power goes while a game is doing something else, no stray write can damage it. Games switch the RAM on, save, and switch it off again.</p>
+<h3>The banks</h3>
+<p>The biggest MBC1 cartridges have 32 KB of RAM, but <code>A000–BFFF</code> is only 8 KB. So it's a window again, onto four banks of <code>0x2000</code> bytes. The formula is the one from Lesson 30, with new numbers:</p>
+<pre><code>offset = ram_bank * 0x2000 + (addr - 0xA000)</code></pre>
+<p>There's one difference: here bank 0 really is bank 0.</p>
+<p class="sidenote">From Pan Docs: <a href="https://gbdev.io/pandocs/MBC1.html">MBC1</a>. Real MBC1 cartridges have a mode switch at <code>6000–7FFF</code>, and the RAM bank only counts in mode 1. We always apply it, which is also how MBC3 works. That's the chip in Pokémon Red, and it's next.</p>
+
+<h2>Check yourself</h2>
+<div data-quiz="ram"></div>
+
+<h2>Your task: first half</h2>
+<div class="task">
+<h3>The cartridge RAM</h3>
+<ol>
+<li>Save these tests as <code>code/tests/ram_test.odin</code>.</li>
+<li>In <code>Bus</code>, make <code>eram</code> 32 KB (<code>0x8000</code>), and add <code>ram_enabled: bool</code> and <code>ram_bank: u8</code>.</li>
+<li>In <code>bus_write</code>, replace the empty <code>0x0000..=0x7FFF</code> case with two new ones: <code>0x0000..=0x1FFF</code> for the switch and <code>0x4000..=0x5FFF</code> for the RAM bank.</li>
+<li>Change the two <code>A000–BFFF</code> cases, in <code>bus_read</code> and <code>bus_write</code>. They work only while the RAM is on, and use the offset above.</li>
+<li>Run <code>ram_enable_test</code>, <code>ram_enable_nibble_test</code>, then <code>ram_bank_test</code>.</li>
+<li>Run all your tests. One old one, <code>regions_round_trip</code>, now fails, and it's right to: it writes to <code>A123</code> without switching the RAM on. In <code>bus_test.odin</code>, change that address to <code>0xC123</code>.</li>
+</ol>
+<p class="sidenote">Hint for step 3: a comparison is already a <code>bool</code>, so you can store it directly: <code>b.ram_enabled = ... == ...</code>. No <code>if</code> needed.</p>
+<p class="sidenote">Hint for step 4: convert to <code>int</code> before multiplying, as you did for the ROM. Reads while the RAM is off can fall through to the <code>return 0xFF</code> at the end.</p>
+</div>
+<pre><code>package tests
+import "core:testing"
+import gb ".."
+
+@(test)
+ram_enable_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	gb.bus_write(&amp;b, 0xA000, 0x11)                          // off at power-on: the write is lost
+	testing.expect_value(t, gb.bus_read(&amp;b, 0xA000), 0xFF)  // and reads give FF
+	gb.bus_write(&amp;b, 0x0000, 0x0A)                          // switch it on
+	testing.expect_value(t, gb.bus_read(&amp;b, 0xA000), 0x00)
+	gb.bus_write(&amp;b, 0xA000, 0x42)
+	gb.bus_write(&amp;b, 0xBFFF, 0x43)
+	testing.expect_value(t, gb.bus_read(&amp;b, 0xA000), 0x42)
+	testing.expect_value(t, gb.bus_read(&amp;b, 0xBFFF), 0x43)
+	gb.bus_write(&amp;b, 0x0000, 0x00)                          // switch it off
+	testing.expect_value(t, gb.bus_read(&amp;b, 0xA000), 0xFF)
+	gb.bus_write(&amp;b, 0x0000, 0x0A)                          // on again: nothing was lost
+	testing.expect_value(t, gb.bus_read(&amp;b, 0xA000), 0x42)
+}
+
+@(test)
+ram_enable_nibble_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	gb.bus_write(&amp;b, 0x1FFF, 0x3A)                          // any address up to 1FFF, and only the low nibble counts
+	testing.expect_value(t, gb.bus_read(&amp;b, 0xA000), 0x00)
+	gb.bus_write(&amp;b, 0x0000, 0x0B)                          // anything but A switches it off
+	testing.expect_value(t, gb.bus_read(&amp;b, 0xA000), 0xFF)
+	gb.bus_write(&amp;b, 0x0000, 0x0A)
+	gb.bus_write(&amp;b, 0x0000, 0xA0)                          // the low nibble is 0: off
+	testing.expect_value(t, gb.bus_read(&amp;b, 0xA000), 0xFF)
+}
+
+@(test)
+ram_bank_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	gb.bus_write(&amp;b, 0x0000, 0x0A)
+	for bank in 0..&lt;4 {
+		gb.bus_write(&amp;b, 0x4000, u8(bank))
+		gb.bus_write(&amp;b, 0xA000, u8(0x10 + bank))
+		gb.bus_write(&amp;b, 0xB000, u8(0x20 + bank))
+	}
+	for bank in 0..&lt;4 {
+		gb.bus_write(&amp;b, 0x5FFF, u8(bank))                  // any address from 4000 to 5FFF
+		testing.expect_value(t, gb.bus_read(&amp;b, 0xA000), u8(0x10 + bank))
+		testing.expect_value(t, gb.bus_read(&amp;b, 0xB000), u8(0x20 + bank))
+	}
+	gb.bus_write(&amp;b, 0x4000, 0xFE)                          // only 2 bits: bank 2
+	testing.expect_value(t, gb.bus_read(&amp;b, 0xA000), 0x12)
+}</code></pre>
+<p>That's 153 tests passing, and a good place to stop for the day.</p>
+
+<h2>The save file</h2>
+<p>Your battery is a file. When Dvalin starts, it copies the file into <code>eram</code>. When it closes, it copies <code>eram</code> back to the file. By convention, the save sits next to the ROM with the same name: <code>roms/My Game.gb</code> gets <code>roms/My Game.sav</code>.</p>
+<p>Only cartridges with a battery should get one. Byte <code>0147</code> of the ROM says what's inside, and these three matter to us:</p>
+<table>
+<tr><th>Type</th><th>Cartridge</th></tr>
+<tr><td><code>03</code></td><td>MBC1 + RAM + battery</td></tr>
+<tr><td><code>13</code></td><td>MBC3 + RAM + battery (Pokémon Red)</td></tr>
+<tr><td><code>1B</code></td><td>MBC5 + RAM + battery</td></tr>
+</table>
+<h3>Files in Odin</h3>
+<p>You've read a file in <code>main</code> already. Here's the Ruby for the rest, with its Odin version:</p>
+<table>
+<tr><th>Ruby</th><th>Odin</th></tr>
+<tr><td><code>File.binread(path)</code></td><td><code>data, err := os.read_entire_file(path, context.allocator)</code></td></tr>
+<tr><td><code>File.binwrite(path, bytes)</code></td><td><code>err := os.write_entire_file(path, bytes)</code></td></tr>
+<tr><td><code>path.delete_suffix(".gb")</code></td><td><code>strings.trim_suffix(path, ".gb")</code></td></tr>
+<tr><td><code>a + b</code></td><td><code>strings.concatenate({a, b})</code></td></tr>
+</table>
+<p>Two things Ruby does for you, and Odin doesn't:</p>
+<ul>
+<li><strong>Freeing memory.</strong> <code>concatenate</code> and <code>read_entire_file</code> both allocate, so somebody has to call <code>delete</code>. For the file's bytes, that's you, once you've copied them. For the path, it's whoever called <code>save_path</code>.</li>
+<li><strong>Telling you about errors.</strong> There are no exceptions. If you ignore <code>err</code>, nothing happens. A missing file is normal here, because the first time you play a game there's no save yet. A failed <em>write</em> means a lost game, so print it.</li>
+</ul>
+<p>To copy the bytes, use <code>copy(b.eram[:], data)</code>. It stops at the shorter of the two, so a file of the wrong size can't overflow anything.</p>
+
+<h2>Your task: second half</h2>
+<div class="task">
+<h3>The save file</h3>
+<p>Make a new file, <code>code/save.odin</code>, with <code>package gb</code> at the top, and write four short procs in it:</p>
+<ol start="7">
+<li><code>has_battery :: proc(rom: []u8) -&gt; bool</code>. Check that the ROM is long enough to have a byte <code>0147</code> first.</li>
+<li><code>save_path :: proc(rom_path: string) -&gt; string</code>.</li>
+<li><code>load_save :: proc(b: ^Bus, path: string)</code>. If the file can't be read, do nothing.</li>
+<li><code>write_save :: proc(b: ^Bus, path: string)</code>. If it fails, print a message.</li>
+<li>Save the tests below as <code>code/tests/save_test.odin</code>. They need all four procs to compile. Run <code>has_battery_test</code>, <code>save_path_test</code>, then <code>save_file_test</code>.</li>
+<li>In <code>main</code>, if the cartridge has a battery, load the save before the loop and write it after the loop.</li>
+</ol>
+<p class="sidenote">Hint for step 7: a <code>switch</code> case can list several values: <code>case 0x03, 0x13, 0x1B:</code></p>
+</div>
+<pre><code>package tests
+import "core:os"
+import "core:testing"
+import gb ".."
+
+@(test)
+has_battery_test :: proc(t: ^testing.T) {
+	rom := make([]u8, 0x8000); defer delete(rom)
+	for type in ([]u8{0x03, 0x13, 0x1B}) {                  // MBC1, MBC3 and MBC5, each with RAM and a battery
+		rom[0x147] = type
+		testing.expectf(t, gb.has_battery(rom), "cartridge type %02X has a battery", type)
+	}
+	for type in ([]u8{0x00, 0x01, 0x02, 0x11, 0x12}) {
+		rom[0x147] = type
+		testing.expectf(t, !gb.has_battery(rom), "cartridge type %02X has no battery", type)
+	}
+}
+
+@(test)
+save_path_test :: proc(t: ^testing.T) {
+	path := gb.save_path("roms/My Game.gb")
+	defer delete(path)
+	testing.expect_value(t, path, "roms/My Game.sav")
+}
+
+@(test)
+save_file_test :: proc(t: ^testing.T) {
+	path := "save_file_test.sav"
+	os.remove(path)
+	defer os.remove(path)
+
+	first: gb.Bus
+	gb.load_save(&amp;first, path)                              // no file yet: that's fine, it's the first time
+	testing.expect_value(t, first.eram[0], 0)
+	first.eram[0x0000] = 0x42
+	first.eram[0x7FFF] = 0x43                               // the last byte of bank 3
+	gb.write_save(&amp;first, path)
+
+	second: gb.Bus                                          // the emulator starts again
+	gb.load_save(&amp;second, path)
+	testing.expect_value(t, second.eram[0x0000], 0x42)
+	testing.expect_value(t, second.eram[0x7FFF], 0x43)
+}</code></pre>
+<p>All 156 tests should pass.</p>
+
+<h2>Try it</h2>
+<p>Tetris and Super Mario Land have no battery, so neither can save. I made you a tiny ROM that can: <code>assets/run-counter.gb</code>. It switches the RAM on, adds 1 to the byte at <code>A000</code>, switches it off, and prints the number. Run it a few times from the <code>code</code> folder, closing the window with Esc each time (it stays blank):</p>
+<pre><code>odin run . -- ../assets/run-counter.gb</code></pre>
+<pre><code>Run number 01
+Run number 02
+Run number 03</code></pre>
+<p>If it says 01 every time, the save isn't being written or read. Delete <code>assets/run-counter.sav</code> to start again from 01. The part of the program that matters is this:</p>
+<pre><code>LD A, 0A
+LD [0000], A     ; RAM on
+LD A, [A000]
+ADD A, 1
+DAA              ; keep it decimal: 09 becomes 10
+LD [A000], A
+LD B, A
+XOR A
+LD [0000], A     ; RAM off</code></pre>
+<p class="sidenote">The save is written when the window closes. If Dvalin crashes, or you stop it with Ctrl+C, it's lost. That's fine for now.</p>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://gbdev.io/pandocs/MBC1.html">Pan Docs: MBC1</a>, the parts on <code>A000–BFFF</code> and <code>0000–1FFF</code>. For the full list of cartridge types, see <a href="https://gbdev.io/pandocs/The_Cartridge_Header.html#0147--cartridge-type">byte 0147 of the header</a>.</p>
+
+<div class="callout ask"><strong>Stuck or curious?</strong> Ask me anything, or say "check it" after any step. Next time: MBC3, the chip Pokémon Red uses.</div>
+
+<nav class="course"><a href="0032-the-window.html">← Lesson 32: the window</a><a href="../reference/glossary.html">Glossary</a><span>Lesson 34: MBC3 →</span></nav>
+<script>
+window.QUIZZES={ram:[
+ {q:"Which of these writes switches the cartridge RAM on?",options:["<code>0x0A</code> to <code>A000</code>","<code>0xA0</code> to <code>0000</code>","<code>0x01</code> to <code>0000</code>","<code>0x1A</code> to <code>1234</code>"],answer:3,why:"Any address from 0000 to 1FFF works, and only the low 4 bits matter. They have to be A."},
+ {q:"A game stores 5 at <code>A000</code>, switches the RAM off, and reads <code>A000</code>. What does it get?",options:["5","0","<code>FF</code>","A crash"],answer:2,why:"The 5 is still there, but it can't be read until the RAM is on again."},
+ {q:"RAM bank 3 is selected. Where in <code>eram</code> is address <code>A010</code>?",options:["<code>0x6010</code>","<code>0xC010</code>","<code>0x3010</code>","<code>0x0010</code>"],answer:0,why:"3 * 0x2000 is 0x6000, plus 0x10 into the window."},
+ {q:"The game writes 0 to <code>4000</code>. Which RAM bank does it get?",options:["Bank 1, like the ROM","Bank 0","None: the RAM goes off","The last one used"],answer:1,why:"The \"0 means 1\" rule is only for the ROM bank."},
+ {q:"From Lesson 32: <code>wy</code> is a <code>u8</code> holding 100, and <code>y</code> is 90. Why is it safe that <code>y - wy</code> would wrap around?",options:["Odin stops it","It gives a negative number","<code>window_pixel</code> is only called when <code>in_window</code> is true","It isn't safe"],answer:2,why:"in_window has already checked that y has reached WY, so the subtraction never goes below 0."}
+]};
+</script>
+</main></body></html>

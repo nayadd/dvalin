@@ -9,7 +9,7 @@ LY   :: 0x44
 Bus :: struct{
     rom:         []u8,
     vram:        [0x2000]u8, // 8kb
-    eram:        [0x2000]u8, // 8kb
+    eram:        [0x8000]u8, // 32kb
     wram:        [0x2000]u8, // 8kb
     oam:         [0xA0]u8,   // 160b
     io:          [0x80]u8,   // 128b 
@@ -20,7 +20,9 @@ Bus :: struct{
     ly_cycles:   int,
     buttons:     u8,         // buttons being pressed
     rom_bank:    u8,
-    screen:      [SCREEN_H][SCREEN_W]u8
+    screen:      [SCREEN_H][SCREEN_W]u8,
+    ram_enabled: bool,
+    ram_bank:    u8
 }
 
 bus_read :: proc(b: ^Bus, addr: u16) -> u8 {
@@ -31,7 +33,11 @@ bus_read :: proc(b: ^Bus, addr: u16) -> u8 {
                               offset := bank * 0x4000 + int(addr - 0x4000)
                               if offset < len(b.rom) do return b.rom[offset]
         case 0x8000..=0x9FFF: return b.vram[addr - 0x8000]
-        case 0xA000..=0xBFFF: return b.eram[addr - 0xA000]
+        case 0xA000..=0xBFFF: if b.ram_enabled {
+                                offset := int(b.ram_bank) * 0x2000 + int(addr - 0xA000) 
+                                return b.eram[offset]
+                              }
+                              return 0xFF
         case 0xC000..=0xDFFF: return b.wram[addr - 0xC000]
         case 0xE000..=0xFDFF: return b.wram[addr - 0xE000]
         case 0xFF00         : return joypad_read(b)        
@@ -48,9 +54,14 @@ bus_read :: proc(b: ^Bus, addr: u16) -> u8 {
 bus_write :: proc(b: ^Bus, addr: u16, v:u8) {
     switch addr{
         case 0x2000..=0x3FFF: b.rom_bank = v & 0x1F
-        case 0x0000..=0x7FFF: // MBC bank switching goes here
+        case 0x0000..=0x1FFF: b.ram_enabled = v & 0xF == 0xA
+        case 0x4000..=0x5FFF: b.ram_bank = v & 0x3
+        case 0x6000..=0x7FFF: // MBC banks 
         case 0x8000..=0x9FFF: b.vram[addr - 0x8000] = v
-        case 0xA000..=0xBFFF: b.eram[addr - 0xA000] = v
+        case 0xA000..=0xBFFF: if b.ram_enabled { 
+                                offset := int(b.ram_bank) * 0x2000 + int(addr - 0xA000) 
+                                b.eram[offset] = v
+                              }
         case 0xC000..=0xDFFF: b.wram[addr - 0xC000] = v
         case 0xE000..=0xFDFF: b.wram[addr - 0xE000] = v 
         case 0xFF00         : b.io[0] = v & 0x30     

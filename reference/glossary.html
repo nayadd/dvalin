@@ -56,6 +56,7 @@
 <tr><td>ROM (cartridge)</td><td>The program bytes, mapped from <code>0000</code>. Execution starts at <code>0100</code>, after the boot program.</td></tr>
 <tr><td>Bank</td><td>A 16 KB (<code>0x4000</code>) piece of a cartridge ROM. Bank 0 is always at <code>0000–3FFF</code>, and <code>4000–7FFF</code> shows one of the others.</td></tr>
 <tr><td>MBC, MBC1</td><td>Memory bank controller: the cartridge chip that switches banks. Games control it by writing to ROM addresses. Byte <code>0147</code> of the ROM says which one a cartridge has.</td></tr>
+<tr><td>Cartridge RAM</td><td>RAM inside the cartridge, at <code>A000–BFFF</code>, in banks of 8 KB (<code>0x2000</code>). Off until the game writes <code>0A</code> to <code>0000–1FFF</code>. With a battery, it holds the save game. Dvalin keeps it in a <code>.sav</code> file.</td></tr>
 <tr><td>Rotate</td><td>Move every bit one place left or right. The bit that falls off goes into C and, in RLCA and RRCA, wraps to the other end. In RLA and RRA, the old C fills the empty end.</td></tr>
 <tr><td>RST</td><td>"Restart": a one-byte CALL to one of eight fixed addresses, <code>00</code> to <code>38</code>.</td></tr>
 </table>
