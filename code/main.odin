@@ -19,6 +19,9 @@ main :: proc() {
         defer delete(data, context.allocator)
 
         green_palette := true
+        muted := false
+        volume :f32 = 10
+
         b := Bus{rom = data[:]}
         cpu := Cpu{bus = &b}
         cpu.r.pc = 0x0100
@@ -50,6 +53,15 @@ main :: proc() {
             b.buttons = read_keys()
             // if b.buttons != 0 do fmt.printfln("%02X", b.buttons) // prints out the buttons pressed
             if rl.IsKeyPressed(.G) do green_palette = !green_palette
+            if rl.IsKeyPressed(.M) do muted = !muted
+            
+            if rl.IsKeyPressed(.MINUS) {muted = false
+                                        volume = clamp(volume -1 , 0, 10)}
+
+            if rl.IsKeyPressed(.EQUAL) {muted = false
+                                        volume = clamp(volume + 1, 0, 10)}
+            rl.SetMasterVolume(muted ? 0 : volume / 10)
+
             run_frame(&cpu)
             play_samples(&cpu, stream)
             

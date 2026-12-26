@@ -54,7 +54,7 @@ You need the [Odin compiler](https://odin-lang.org/docs/install/). From the `cod
 odin run . -- path/to/rom.gb
 ```
 
-This opens a window showing the background and sprites (Esc closes it). The arrow keys are the d-pad, X is A, Z is B, Enter is Start and Backspace is Select. G switches the screen between green and black and white. If the cartridge has a battery, its save is written next to the ROM as a `.sav` file when you close the window. Anything the ROM sends to the serial port is printed in the terminal, which is how test ROMs report their results:
+This opens a window showing the background and sprites (Esc closes it). The arrow keys are the d-pad, X is A, Z is B, Enter is Start and Backspace is Select. G switches the screen between green and black and white. M mutes the sound, and - and = (the + key) change the volume. If the cartridge has a battery, its save is written next to the ROM as a `.sav` file when you close the window. Anything the ROM sends to the serial port is printed in the terminal, which is how test ROMs report their results:
 
 ```
 06-ld r,r
