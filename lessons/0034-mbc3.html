@@ -1,0 +1,134 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Lesson 34 · MBC3</title>
+<link rel="stylesheet" href="../assets/style.css"><script src="../assets/quiz.js"></script></head><body><main>
+<div class="kicker">Lesson 34 · Milestone: bigger games</div>
+<h1>Two more bits</h1>
+<p class="lede">Pokémon Red stops at the professor's empty text box. Today you teach Dvalin which chip a cartridge has, and the professor gets to speak. About 25 minutes, and you'll meet Odin's enums on the way.</p>
+
+<h2>What goes wrong</h2>
+<p>Pokémon Red has 1 MB of ROM: 64 banks, numbered <code>00</code> to <code>3F</code>. To show that text, it asks for bank <code>22</code>. You keep 5 bits, which is what an MBC1 does:</p>
+<pre><code>asked for   0x22   0010 0010
+MBC1 mask   0x1F   0001 1111
+result      0x02   0000 0010   the wrong bank</code></pre>
+<p>But this cartridge has another chip, an <strong>MBC3</strong>. It keeps <strong>7 bits</strong>, enough for 128 banks. For the features Pokémon Red uses, that's the only change:</p>
+<table>
+<tr><th>Write to</th><th>MBC1</th><th>MBC3</th></tr>
+<tr><td><code>0000–1FFF</code></td><td>RAM on or off</td><td>the same</td></tr>
+<tr><td><code>2000–3FFF</code></td><td>ROM bank, 5 bits, 0 means 1</td><td>ROM bank, <strong>7 bits</strong>, 0 means 1</td></tr>
+<tr><td><code>4000–5FFF</code></td><td>RAM bank, 0 to 3</td><td>the same, or a clock register</td></tr>
+</table>
+<p class="sidenote">From Pan Docs: <a href="https://gbdev.io/pandocs/MBC3.html">MBC3</a>. Some MBC3 cartridges have a real clock inside, which Pokémon Gold and Silver use for day and night. Pokémon Red's has none, so we skip it. Games that need the clock won't work properly yet.</p>
+
+<h2>Which chip is it?</h2>
+<p>You can't use 7 bits for every game, because an MBC1 really does ignore the upper ones. The answer is in byte <code>0147</code>, the one <code>has_battery</code> reads:</p>
+<table>
+<tr><th>Type</th><th>Chip</th></tr>
+<tr><td><code>01</code> to <code>03</code></td><td>MBC1</td></tr>
+<tr><td><code>0F</code> to <code>13</code></td><td>MBC3 (Pokémon Red is <code>13</code>)</td></tr>
+</table>
+
+<h2>Enums</h2>
+<p>In Ruby, you might return a symbol, <code>:mbc1</code> or <code>:mbc3</code>. A typo like <code>:mcb3</code> is just another symbol, and you find out while the game runs. In Odin you list the allowed names once, as a type:</p>
+<pre><code>Season :: enum { Summer, Winter }
+
+s: Season = .Winter      // the dot is short for Season.Winter
+
+coat :: proc(s: Season) -&gt; bool {
+    switch s {
+        case .Summer: return false
+        case .Winter: return true
+    }
+    return false         // Odin still asks for a return down here
+}</code></pre>
+<p>Three things to know:</p>
+<ul>
+<li><strong>Typos don't compile.</strong> There is no <code>.Wintr</code>.</li>
+<li><strong>A <code>switch</code> has to cover every name.</strong> Add <code>Spring</code> later, and Odin shows you each <code>switch</code> that forgot it: <code>Unhandled switch case: Spring</code>. That will help when we add MBC5.</li>
+<li><strong>Underneath, it's a number.</strong> The first name is 0, the next is 1.</li>
+</ul>
+
+<h2>Check yourself</h2>
+<div data-quiz="mbc3"></div>
+
+<h2>Your task</h2>
+<div class="task">
+<h3>Pick the mask from the cartridge</h3>
+<p>Make a new file, <code>code/cartridge.odin</code>, with <code>package gb</code> at the top.</p>
+<ol>
+<li>Declare <code>Mapper</code>, an enum with two names: <code>MBC1</code> and <code>MBC3</code>. ("Mapper" is the general word for these chips.)</li>
+<li><code>mapper :: proc(rom: []u8) -&gt; Mapper</code>. It looks at byte <code>0147</code> and returns <code>.MBC3</code> for types <code>0F</code> to <code>13</code>. Everything else gets <code>.MBC1</code>, so your other games work as before. So does a ROM too short to have that byte.</li>
+<li><code>rom_bank_mask :: proc(m: Mapper) -&gt; u8</code>. It returns the mask for the ROM bank number: 5 bits or 7.</li>
+<li>In <code>bus_write</code>, use those two procs in the <code>2000–3FFF</code> case, in place of <code>0x1F</code>.</li>
+<li>Save the tests below as <code>code/tests/mbc3_test.odin</code>. Run <code>mapper_test</code>, <code>rom_bank_mask_test</code>, then <code>mbc3_switch_test</code>.</li>
+<li>Run all your tests. <code>mbc1_five_bits_test</code> should still pass: it checks that MBC1 games didn't change.</li>
+</ol>
+<p class="sidenote">Hint for step 2: this is <code>has_battery</code> again, with a different answer. A <code>case</code> can be a range, as in <code>bus_read</code>.</p>
+<p class="sidenote">Hint for step 4: the bus already has the ROM, in <code>b.rom</code>. The result of one proc goes into the other.</p>
+</div>
+<pre><code>package tests
+import "core:testing"
+import gb ".."
+
+@(test)
+mapper_test :: proc(t: ^testing.T) {
+	rom := make([]u8, 0x8000); defer delete(rom)
+	for type in ([]u8{0x0F, 0x10, 0x11, 0x12, 0x13}) {
+		rom[0x147] = type
+		testing.expectf(t, gb.mapper(rom) == .MBC3, "cartridge type %02X is an MBC3", type)
+	}
+	for type in ([]u8{0x00, 0x01, 0x02, 0x03}) {            // the rest works as it did before
+		rom[0x147] = type
+		testing.expectf(t, gb.mapper(rom) == .MBC1, "cartridge type %02X should give .MBC1", type)
+	}
+	testing.expect_value(t, gb.mapper(rom[:0x147]), gb.Mapper.MBC1)  // too short to have the byte: don't crash
+}
+
+@(test)
+rom_bank_mask_test :: proc(t: ^testing.T) {
+	testing.expect_value(t, gb.rom_bank_mask(.MBC1), 0x1F)
+	testing.expect_value(t, gb.rom_bank_mask(.MBC3), 0x7F)
+}
+
+@(test)
+mbc3_switch_test :: proc(t: ^testing.T) {
+	rom := banked_rom(128); defer delete(rom)               // 2 MB, the biggest MBC3 cartridge
+	rom[0x147] = 0x13                                       // the type in Pokémon Red
+	b := gb.Bus{rom = rom}
+	for bank in 1..&lt;128 {
+		gb.bus_write(&amp;b, 0x2000, u8(bank))
+		testing.expect_value(t, gb.bus_read(&amp;b, 0x4000), u8(bank))
+		testing.expect_value(t, gb.bus_read(&amp;b, 0x7FFF), u8(bank))
+	}
+	gb.bus_write(&amp;b, 0x2000, 0)                             // 0 still means 1
+	testing.expect_value(t, gb.bus_read(&amp;b, 0x4000), 1)
+	gb.bus_write(&amp;b, 0x2000, 0xA2)                          // 1 0100010: only the low 7 bits count
+	testing.expect_value(t, gb.bus_read(&amp;b, 0x4000), 0x22)
+}</code></pre>
+<p>All 159 tests should pass.</p>
+
+<h2>Try it</h2>
+<p>Run Pokémon Red. After the intro, press Enter at the title screen and choose NEW GAME. The professor should say "Hello there!". Keep pressing X. When it asks for a name, pick one from the list with the arrow keys, or type your own and press Enter to finish. You end up standing in your bedroom.</p>
+<p>Then try Lesson 33's save file with a real game:</p>
+<ol>
+<li>Press Enter to open the menu, and choose SAVE, then YES.</li>
+<li>Wait until it says the game was saved.</li>
+<li>Close the window with Esc, and run it again.</li>
+<li>At the title screen, press Enter. The menu now has <strong>CONTINUE</strong> at the top.</li>
+</ol>
+<p class="sidenote">There are two steps to a save. The game writes to <code>eram</code> when you choose SAVE, and Dvalin writes the <code>.sav</code> file when the window closes. You need both.</p>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://gbdev.io/pandocs/MBC3.html">Pan Docs: MBC3</a>. Compare its register list with MBC1's. For enums, see <a href="https://odin-lang.org/docs/overview/#enumerations">Enumerations</a> in the Odin overview.</p>
+
+<div class="callout ask"><strong>Stuck or curious?</strong> Ask me anything, or say "check it" after any step.</div>
+
+<nav class="course"><a href="0033-save-games.html">← Lesson 33: save games</a><a href="../reference/glossary.html">Glossary</a><span>Lesson 35 →</span></nav>
+<script>
+window.QUIZZES={mbc3:[
+ {q:"An MBC3 game writes <code>0xA2</code> to <code>2000</code>. Which ROM bank does it get?",options:["<code>0x02</code>","<code>0x22</code>","<code>0xA2</code>","<code>0x01</code>"],answer:1,why:"0xA2 is 1010 0010. Seven bits remain, so only the top bit goes: 010 0010 is 0x22."},
+ {q:"An <strong>MBC1</strong> game writes <code>0x20</code> to <code>2000</code>. Which bank does it get?",options:["Bank <code>0x20</code>","Bank 0","Bank 1","The bank it had before"],answer:2,why:"The low 5 bits of 0x20 are all 0, and 0 means 1. An MBC3 would give bank 0x20."},
+ {q:"Why not use the 7-bit mask for every game?",options:["7 bits don't fit in a <code>u8</code>","MBC1 ignores the upper 3 bits, and a game may leave anything in them","It would be slower","MBC1 games never write to <code>2000</code>"],answer:1,why:"With 7 bits, a write of 0xE2 would select bank 0x62 on an MBC1 game instead of bank 2."},
+ {q:"You add <code>MBC5</code> to the enum and change nothing else. What happens to <code>rom_bank_mask</code>?",options:["It returns 0 for MBC5","It crashes when an MBC5 game runs","It doesn't compile until its <code>switch</code> covers MBC5","Nothing"],answer:2,why:"A switch on an enum has to handle every name, unless you write #partial switch or give it an empty case."},
+ {q:"From Lesson 33: why does <code>eram</code> need <code>copy</code>, when <code>rom = data[:]</code> works with <code>=</code>?",options:["<code>eram</code> is a fixed array: its bytes are inside the <code>Bus</code>","<code>eram</code> is bigger","<code>rom</code> is read-only","<code>copy</code> is faster"],answer:0,why:"rom is a slice, so it can point at the file's bytes. An array can't point anywhere, so the bytes have to be copied in."}
+]};
+</script>
+</main></body></html>

@@ -4,9 +4,13 @@ A Game Boy (DMG) emulator written in [Odin](https://odin-lang.org), built from s
 
 Named after Dvalin (or Dvalinn), a dwarf craftsman of Norse myth, as a nod to Odin. Formerly known as gbOdin.
 
+<img src="assets/pokemon-red-intro.gif" alt="Pokémon Red running in the emulator: the opening battle, the title screen, and the professor saying hello" width="320"> <img src="assets/pokemon-red-save.gif" alt="Saving the game in Pokémon Red, then starting again, choosing Continue, and walking around the bedroom" width="320">
+
+*Pokémon Red, a 1 MB game with an MBC3 chip and battery-backed RAM. On the right, the game is saved, the emulator restarts, and Continue picks up where it left off (long pauses are shortened).*
+
 <img src="assets/super-mario-land.gif" alt="Super Mario Land running in the emulator: Mario runs and jumps through World 1-1 as the level scrolls under a fixed score bar" width="320"> <img src="assets/super-mario-land-pause.png" alt="The game paused, with a PAUSE box in the bottom right corner" width="320">
 
-*Super Mario Land, the first game that needs bank switching. The level scrolls under a fixed score bar, because the game changes the scroll position partway down every frame. On the right, the PAUSE box is drawn on the window, a second layer on top of the background.*
+*Super Mario Land, the first game here that needed bank switching. The level scrolls under a fixed score bar, because the game changes the scroll position partway down every frame. On the right, the PAUSE box is drawn on the window, a second layer on top of the background.*
 
 <img src="assets/tetris-palettes.gif" alt="Tetris running in the emulator, with the screen switching between shades of green and black and white" width="320">
 
@@ -18,7 +22,7 @@ Named after Dvalin (or Dvalinn), a dwarf craftsman of Norse myth, as a nod to Od
 
 ## Status
 
-Work in progress. The CPU is complete and passes all of Blargg's CPU tests, and **Tetris is playable**. Super Mario Land runs and scrolls, thanks to MBC1 bank switching and line-by-line drawing. Games with a battery keep their saves in a `.sav` file. MBC3 (for Pokémon Red) and sound come next.
+Work in progress. The CPU is complete and passes all of Blargg's CPU tests, and **Tetris and Pokémon Red are playable**, without sound. Super Mario Land runs and scrolls, thanks to MBC1 bank switching and line-by-line drawing. Games with a battery keep their saves in a `.sav` file. Sound comes next.
 
 | Part | Status |
 |---|---|
@@ -31,7 +35,7 @@ Work in progress. The CPU is complete and passes all of Blargg's CPU tests, and 
 | Timer | done |
 | Graphics (PPU) | started: background, window, 8 × 8 sprites, palettes, OAM DMA, VBlank, the LYC interrupt, line-by-line drawing |
 | Joypad input | done (keyboard: arrows, X, Z, Enter, Backspace) |
-| Cartridge banking (MBC1/3/5) | started: MBC1 ROM banks up to 512 KB, and 32 KB of cartridge RAM |
+| Cartridge banking (MBC1/3/5) | started: MBC1 (up to 512 KB) and MBC3 (up to 2 MB, no clock), with 32 KB of cartridge RAM |
 | Save games | done: battery-backed RAM is kept in a `.sav` file |
 | Sound (APU) | not started |
 
@@ -39,7 +43,7 @@ Work in progress. The CPU is complete and passes all of Blargg's CPU tests, and 
 
 1. ~~Background and sprite rendering~~ done
 2. ~~Joypad input: **Tetris playable**~~ done
-3. MBC1/3/5 and save RAM: Pokémon Red, Link's Awakening (MBC1 and save RAM done)
+3. MBC1/3/5 and save RAM: Pokémon Red, Link's Awakening (MBC1, MBC3 and save RAM done)
 4. Sound
 
 ## Running it
@@ -76,6 +80,7 @@ Most tests run a few bytes of machine code through the CPU and check registers, 
 code/           the emulator (package gb)
   cpu.odin      registers, flags, instruction decoding and execution
   bus.odin      the memory map: ROM, VRAM, WRAM, I/O, HRAM
+  cartridge.odin  which chip the cartridge has, and its bank mask
   save.odin     loads and writes save files
   main.odin     loads a ROM and runs it
   tests/        unit tests (package tests)
