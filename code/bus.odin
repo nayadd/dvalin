@@ -7,22 +7,26 @@ TAC  :: 0x07
 LY   :: 0x44
 
 Bus :: struct{
-    rom:         []u8,
-    vram:        [0x2000]u8, // 8kb
-    eram:        [0x8000]u8, // 32kb
-    wram:        [0x2000]u8, // 8kb
-    oam:         [0xA0]u8,   // 160b
-    io:          [0x80]u8,   // 128b 
-    hram:        [0x7F]u8,   // 127b
-    ie:          u8,         // 1b,
-    div_cycles:  int,        // cycles not yet turned into a DIV tick
-    tima_cycles: int,        // cycles not yet turned into a TIMA tick
-    ly_cycles:   int,
-    buttons:     u8,         // buttons being pressed
-    rom_bank:    u8,
-    screen:      [SCREEN_H][SCREEN_W]u8,
-    ram_enabled: bool,
-    ram_bank:    u8
+    rom:           []u8,
+    vram:          [0x2000]u8, // 8kb
+    eram:          [0x8000]u8, // 32kb
+    wram:          [0x2000]u8, // 8kb
+    oam:           [0xA0]u8,   // 160b
+    io:            [0x80]u8,   // 128b 
+    hram:          [0x7F]u8,   // 127b
+    ie:            u8,         // 1b,
+    div_cycles:    int,        // cycles not yet turned into a DIV tick
+    tima_cycles:   int,        // cycles not yet turned into a TIMA tick
+    ly_cycles:     int,
+    buttons:       u8,         // buttons being pressed
+    rom_bank:      u8,
+    screen:        [SCREEN_H][SCREEN_W]u8,
+    ram_enabled:   bool,
+    ram_bank:      u8,
+    ch2:           Pulse,
+    sample_cycles: int, 
+    samples:       [4096]f32,
+    sample_count:  int
 }
 
 bus_read :: proc(b: ^Bus, addr: u16) -> u8 {
@@ -69,6 +73,11 @@ bus_write :: proc(b: ^Bus, addr: u16, v:u8) {
         case 0xFE00..=0xFE9F: b.oam[addr - 0xFE00] = v
         case 0xFF04:          b.io[DIV] = 0
                               b.div_cycles = 0
+        case 0xFF19:          b.io[NR24] = v
+                              if v & 0x80 != 0 {
+                                b.ch2.volume = b.io[NR22] >> 4
+                                b.ch2.timer = 0
+                              }
         case 0xFF41:          b.io[STAT] = (v & 0x78) | (b.io[STAT] & 0x07)
         case 0xFF44:
         case 0xFF46:          b.io[addr - 0xFF00] = v

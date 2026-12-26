@@ -1,0 +1,233 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Lesson 35 · The first note</title>
+<link rel="stylesheet" href="../assets/style.css"><script src="../assets/quiz.js"></script></head><body><main>
+<div class="kicker">Lesson 35 · Milestone: sound</div>
+<h1>The first note</h1>
+<p class="lede">Today Dvalin stops being silent. You build one of the four sound channels, and by the end you'll hear the melody of Tetris. About an hour, in two halves you can do on different days.</p>
+
+<h2>What a note is</h2>
+<p>A speaker makes sound by moving back and forth. Move it in a repeating pattern and you hear a note: the faster it repeats, the higher the note. 440 repeats per second (440 Hz) is the A that orchestras tune to.</p>
+<p>The Game Boy's sound chip, the <strong>APU</strong>, has four <strong>channels</strong> that each make their own pattern. Channels 1 and 2 make the simplest one there is, a <strong>pulse</strong>: high for a while, low for a while, repeat.</p>
+<pre><code>high  ████    ████    ████
+low       ████    ████    ████</code></pre>
+<p>We start with channel 2, because channel 1 is the same plus one extra feature.</p>
+
+<h2>Channel 2's registers</h2>
+<table>
+<tr><th>Address</th><th>Name</th><th>Bits we need today</th></tr>
+<tr><td><code>FF16</code></td><td>NR21</td><td>7–6: the <strong>duty</strong>, which of 4 pulse shapes</td></tr>
+<tr><td><code>FF17</code></td><td>NR22</td><td>7–4: the <strong>volume</strong>, 0 to 15</td></tr>
+<tr><td><code>FF18</code></td><td>NR23</td><td>the low 8 bits of the <strong>period</strong></td></tr>
+<tr><td><code>FF19</code></td><td>NR24</td><td>7: <strong>trigger</strong>, start the note. 2–0: the high 3 bits of the period</td></tr>
+</table>
+<h3>Duty: the shape</h3>
+<p>One wave is <strong>8 steps</strong> long. The duty says how many of the 8 are high, which changes the sound from thin and buzzy to round. As bits, one per step:</p>
+<table>
+<tr><th>Duty</th><th>Steps</th><th>High</th></tr>
+<tr><td>0</td><td><code>0000 0001</code></td><td>1 of 8</td></tr>
+<tr><td>1</td><td><code>1000 0001</code></td><td>2 of 8</td></tr>
+<tr><td>2</td><td><code>1000 0111</code></td><td>4 of 8</td></tr>
+<tr><td>3</td><td><code>0111 1110</code></td><td>6 of 8</td></tr>
+</table>
+<h3>Period: the pitch</h3>
+<p>The period is an 11-bit number, 0 to 2047, split over two registers. It sets how long each step lasts:</p>
+<pre><code>cycles per step = (2048 - period) * 4</code></pre>
+<p>A <em>bigger</em> period gives shorter steps, so a higher note. With <code>0x740</code>, a step lasts 768 cycles.</p>
+<h3>Trigger: start</h3>
+<p>Setting the volume register does nothing by itself. When the game writes to <code>FF19</code> with bit 7 set, the channel <strong>copies</strong> the volume from NR22 and the note starts. That's why the channel has a volume of its own, apart from the register.</p>
+<p class="sidenote">From Pan Docs: <a href="https://gbdev.io/pandocs/Audio_Registers.html">Audio Registers</a>. The other bits make notes fade and stop. That's next time. Until then, a note lasts until the next one starts.</p>
+
+<h2>Check yourself</h2>
+<div data-quiz="pulse"></div>
+
+<h2>Your task: first half</h2>
+<div class="task">
+<h3>One channel, on paper</h3>
+<p>Make a new file, <code>code/apu.odin</code>, with <code>package gb</code> at the top.</p>
+<ol>
+<li>Add the constants <code>NR21</code> to <code>NR24</code>, as offsets into <code>io</code>: <code>0x16</code> to <code>0x19</code>.</li>
+<li>Declare a struct, <code>Pulse</code>, with three fields: <code>timer: int</code> (cycles not yet turned into a step), <code>step: u8</code> (0 to 7) and <code>volume: u8</code>. Add <code>ch2: Pulse</code> to <code>Bus</code>.</li>
+<li><code>pulse_tick :: proc(p: ^Pulse, period: int, cycles: int)</code>. Add the cycles to the timer. For each whole step in it, subtract one step's length and move to the next step. After 7 comes 0.</li>
+<li><code>pulse_level :: proc(p: Pulse, duty: u8) -&gt; u8</code>. If the current step of that duty is high, return the volume. If it's low, return 0.</li>
+<li>In <code>bus_write</code>, add a case for <code>0xFF19</code>. It always stores <code>v</code>. If bit 7 is set, it also copies the volume from NR22 into <code>b.ch2.volume</code> and sets the timer to 0.</li>
+<li>Save these tests as <code>code/tests/pulse_test.odin</code>. Run <code>pulse_tick_test</code>, <code>pulse_level_test</code>, then <code>pulse_trigger_test</code>.</li>
+</ol>
+<p class="sidenote">Hint for step 3: this is your <code>DIV</code> timer again: add up, and take off whole ticks in a loop.</p>
+<p class="sidenote">Hint for step 4: Odin can write a byte in binary: <code>0b1000_0111</code>. Put the four in an array variable, pick one with the duty, and get one bit out as you did in <code>tile_pixel</code>.</p>
+<p class="sidenote">Why pass the period and duty in, when you could read the registers? Because channel 1 has its own registers, and will use the same two procs.</p>
+</div>
+<pre><code>package tests
+import "core:testing"
+import gb ".."
+
+@(test)
+pulse_tick_test :: proc(t: ^testing.T) {
+	p: gb.Pulse
+	gb.pulse_tick(&amp;p, 2047, 4)                              // the shortest step there is: 1 * 4 cycles
+	testing.expect_value(t, p.step, 1)
+	gb.pulse_tick(&amp;p, 2047, 24)                             // six more steps in one go
+	testing.expect_value(t, p.step, 7)
+	gb.pulse_tick(&amp;p, 2047, 4)                              // after step 7 comes step 0
+	testing.expect_value(t, p.step, 0)
+
+	q: gb.Pulse
+	gb.pulse_tick(&amp;q, 0x740, 767)                           // (2048 - 0x740) * 4 = 768 cycles for each step
+	testing.expect_value(t, q.step, 0)
+	gb.pulse_tick(&amp;q, 0x740, 3)                             // 770: one step, and 2 cycles are left over
+	testing.expect_value(t, q.step, 1)
+	gb.pulse_tick(&amp;q, 0x740, 765)                           // 767 again
+	testing.expect_value(t, q.step, 1)
+	gb.pulse_tick(&amp;q, 0x740, 1)
+	testing.expect_value(t, q.step, 2)
+}
+
+@(test)
+pulse_level_test :: proc(t: ^testing.T) {
+	wanted := [4]int{1, 2, 4, 6}                            // how many of the 8 steps are high
+	for duty in 0..&lt;4 {
+		high := 0
+		for step in 0..&lt;8 {
+			level := gb.pulse_level(gb.Pulse{step = u8(step), volume = 9}, u8(duty))
+			testing.expectf(t, level == 0 || level == 9, "the level should be 0 or the volume, got %v", level)
+			if level == 9 do high += 1
+		}
+		testing.expectf(t, high == wanted[duty], "duty %v: expected %v high steps, got %v", duty, wanted[duty], high)
+	}
+}
+
+@(test)
+pulse_trigger_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	gb.bus_write(&amp;b, 0xFF17, 0xA3)                          // volume A
+	testing.expect_value(t, b.ch2.volume, 0)                // nothing yet: no trigger
+	gb.bus_write(&amp;b, 0xFF19, 0x07)                          // bit 7 is 0: not a trigger
+	testing.expect_value(t, b.ch2.volume, 0)
+	gb.bus_write(&amp;b, 0xFF19, 0x87)                          // trigger
+	testing.expect_value(t, b.ch2.volume, 0xA)
+	testing.expect_value(t, b.io[0x19] &amp; 0x07, 0x07)        // the period bits are stored too
+}</code></pre>
+<p>That's 162 tests passing, and a good place to stop for the day.</p>
+
+<h2>From steps to samples</h2>
+<p>Your sound card doesn't know about steps. It wants a list of numbers, <strong>samples</strong>, that say where the speaker should be, 48,000 of them for each second. So, at regular moments, you write down the channel's level.</p>
+<p>At 60 frames per second, that's 48000 / 60 = <strong>800 samples per frame</strong>. A frame is 70224 cycles, so you need a sample every 87.78 cycles. That isn't a whole number, but you can avoid the fraction:</p>
+<pre><code>each tick:  sample_cycles += cycles * 800
+while sample_cycles &gt;= 70224:
+    sample_cycles -= 70224
+    write down one sample</code></pre>
+<p>Both sides are multiplied by 800, so everything stays an <code>int</code> and no error builds up.</p>
+<p>raylib wants each sample as an <code>f32</code> between -1 and 1. A level goes up to 15, and there will be four channels, so <code>level / 60</code> leaves room for all of them.</p>
+
+<h2>Handing them over</h2>
+<p>raylib plays from two buffers. While one plays, you fill the other. If you're late, there's a gap, and you hear a crackle. These are the calls:</p>
+<table>
+<tr><th>Call</th><th>Does</th></tr>
+<tr><td><code>rl.InitAudioDevice()</code><br><code>rl.CloseAudioDevice()</code></td><td>opens and closes the sound card</td></tr>
+<tr><td><code>rl.SetAudioStreamBufferSizeDefault(AUDIO_BUFFER)</code></td><td>sets the buffer size. Call it before the next one</td></tr>
+<tr><td><code>stream := rl.LoadAudioStream(48000, 32, 1)</code><br><code>rl.UnloadAudioStream(stream)</code></td><td>makes a stream: samples per second, bits per sample, 1 for mono</td></tr>
+<tr><td><code>rl.PlayAudioStream(stream)</code></td><td>starts it</td></tr>
+<tr><td><code>rl.IsAudioStreamProcessed(stream)</code></td><td>is a buffer empty, waiting for you?</td></tr>
+<tr><td><code>rl.UpdateAudioStream(stream, &amp;b.samples, AUDIO_BUFFER)</code></td><td>fills one buffer from the start of <code>samples</code></td></tr>
+</table>
+<p>One catch: the window doesn't run at exactly 60 frames per second. On your Mac I measured between 58 and 59, so the samples come a little too slowly and the sound card would run out. The fix: when a buffer is empty and there aren't enough samples, <strong>run another frame</strong> of the game right then. The sound card sets the pace.</p>
+
+<h2>Your task: second half</h2>
+<div class="task">
+<h3>Make some noise</h3>
+<ol start="7">
+<li>Add to <code>Bus</code>: <code>sample_cycles: int</code>, <code>samples: [4096]f32</code> and <code>sample_count: int</code>, which says how many of the 4096 are filled.</li>
+<li><code>apu_tick :: proc(b: ^Bus, cycles: int)</code>. Put the period together from NR23 and NR24, tick channel 2, then write down samples as above. If <code>samples</code> is full, throw the new one away.</li>
+<li>Call it in <code>run_frame</code>, after <code>ppu_tick</code>.</li>
+<li>Save the second set of tests as <code>code/tests/samples_test.odin</code>. Run <code>sample_count_test</code>, <code>sample_pitch_test</code>, then <code>run_frame_sound_test</code>.</li>
+<li>Add <code>AUDIO_BUFFER :: 1600</code>, and write <code>play_samples :: proc(cpu: ^Cpu, stream: rl.AudioStream)</code>. While a buffer is empty:
+<ul>
+<li>run frames until there are at least <code>AUDIO_BUFFER</code> samples,</li>
+<li>fill the buffer,</li>
+<li>remove those samples: move the rest to the front, and lower the count.</li>
+</ul></li>
+<li>In <code>main</code>, open the sound card and start the stream before the loop. In the loop, call <code>play_samples</code> right after <code>run_frame</code>.</li>
+</ol>
+<p class="sidenote">Hint for step 8: you joined two bytes into a <code>u16</code> in <code>bus_read16</code>. Here, only the low 3 bits of NR24 count. Convert to <code>int</code> before shifting. The duty is in the top 2 bits of NR21.</p>
+<p class="sidenote">If the tests or the emulator <strong>freeze</strong>, stop them with Ctrl+C and check the period. If the trigger bit gets into it, the period is above 2047, a step's length is negative, and the loop in <code>pulse_tick</code> never ends.</p>
+<p class="sidenote">Hint for step 11: in Ruby, removing them is <code>samples.shift(1600)</code>. In Odin, it's <code>copy</code>, from one part of the array to its start. <code>b.samples[from:to]</code> is a slice of a part. It's safe when the two overlap.</p>
+<p class="sidenote">Hint for step 12: close what you open, with <code>defer</code>. <code>defer</code>s run last to first, so the stream is unloaded before the sound card closes.</p>
+</div>
+<pre><code>package tests
+import "core:testing"
+import gb ".."
+
+// Starts a note on channel 2: duty 50 %, full volume.
+start_note :: proc(b: ^gb.Bus, period: int) {
+	gb.bus_write(b, 0xFF16, 0x80)
+	gb.bus_write(b, 0xFF17, 0xF0)
+	gb.bus_write(b, 0xFF18, u8(period &amp; 0xFF))
+	gb.bus_write(b, 0xFF19, 0x80 | u8(period &gt;&gt; 8))
+}
+
+@(test)
+sample_count_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	for _ in 0..&lt;70224 / 4 do gb.apu_tick(&amp;b, 4)            // one frame
+	testing.expect_value(t, b.sample_count, 800)
+	testing.expect_value(t, b.samples[0], 0)                // no note: silence
+	for _ in 0..&lt;10 * 70224 / 4 do gb.apu_tick(&amp;b, 4)       // nobody empties it: stop when it's full
+	testing.expect_value(t, b.sample_count, len(b.samples))
+}
+
+@(test)
+sample_pitch_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	start_note(&amp;b, 1750)                                    // 131072 / (2048 - 1750) = 440 Hz, the note A
+	for _ in 0..&lt;4 * 70224 / 4 do gb.apu_tick(&amp;b, 4)        // 4 frames
+	waves := 0
+	for i in 1..&lt;b.sample_count {
+		if b.samples[i - 1] == 0 &amp;&amp; b.samples[i] &gt; 0 do waves += 1
+	}
+	testing.expectf(t, waves == 29 || waves == 30, "440 Hz is 29 or 30 waves in 4 frames, got %v", waves)
+	loudest: f32 = 0
+	high := 0
+	for s in b.samples[:b.sample_count] {
+		loudest = max(loudest, s)
+		if s &gt; 0 do high += 1
+	}
+	testing.expect_value(t, loudest, 0.25)                  // 15 / 60
+	testing.expectf(t, high &gt; 1500 &amp;&amp; high &lt; 1700, "duty 50 %%: about 1600 of 3200 samples should be high, got %v", high)
+}
+
+@(test)
+run_frame_sound_test :: proc(t: ^testing.T) {
+	rom := [?]u8{0x18, 0xFE}                                // JR -2: loop forever
+	b := gb.Bus{rom = rom[:]}
+	cpu := gb.Cpu{bus = &amp;b}
+	gb.run_frame(&amp;cpu)
+	testing.expectf(t, b.sample_count &gt;= 800 &amp;&amp; b.sample_count &lt;= 801, "one frame should make 800 samples, got %v", b.sample_count)
+}</code></pre>
+<p>All 165 tests should pass. They can't check <code>play_samples</code>, so your ears have to.</p>
+
+<h2>Try it</h2>
+<p>Turn the volume down first. Then, from the <code>code</code> folder, run the tiny ROM I made. It plays the start of <em>Ode to Joy</em> on channel 2, once, and stays blank:</p>
+<pre><code>odin run . -- ../assets/tune.gb</code></pre>
+<p>Then run Tetris and wait for the menu music. The melody is on channel 2, so you should recognize it. The rest of the music isn't there yet, and the notes don't fade, so it sounds like a doorbell playing Tetris. That's right for today.</p>
+<table>
+<tr><th>If you hear</th><th>Look at</th></tr>
+<tr><td>nothing</td><td>the trigger, then <code>PlayAudioStream</code></td></tr>
+<tr><td>the tune, at the wrong pitch</td><td>the period: the 3 high bits, or the <code>* 4</code></td></tr>
+<tr><td>crackling</td><td><code>play_samples</code>: are the right samples removed? If so, try <code>odin run . -o:speed -- ...</code>, which makes Dvalin faster</td></tr>
+<tr><td>one note that never ends, in a game</td><td>nothing. That's next time</td></tr>
+</table>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://gbdev.io/pandocs/Audio.html">Pan Docs: Audio Overview</a>. It's short, and explains the words we'll use for the rest of the sound lessons: trigger, envelope, length.</p>
+
+<div class="callout ask"><strong>Stuck or curious?</strong> Ask me anything, or say "check it" after any step. Next time: notes that fade and stop.</div>
+
+<nav class="course"><a href="0034-mbc3.html">← Lesson 34: MBC3</a><a href="../reference/glossary.html">Glossary</a><span>Lesson 36: envelope and length →</span></nav>
+<script>
+window.QUIZZES={pulse:[
+ {q:"The period goes from <code>0x500</code> to <code>0x740</code>. What happens to the note?",options:["It gets higher","It gets lower","It gets louder","Nothing, until a trigger"],answer:0,why:"2048 - period gets smaller, so each step is shorter and the wave repeats faster."},
+ {q:"The period is 2047. How many cycles does a whole wave take?",options:["1","4","8","32"],answer:3,why:"A step takes (2048 - 2047) * 4 = 4 cycles, and a wave has 8 steps."},
+ {q:"A game writes <code>0xF0</code> to <code>FF17</code>, and nothing else. What do you hear?",options:["The loudest note","Nothing new","A quiet note","A click for each write"],answer:1,why:"The channel only copies the volume when it's triggered, by a write to FF19 with bit 7 set."},
+ {q:"NR23 is <code>0x40</code> and NR24 is <code>0x87</code>. What is the period?",options:["<code>0x740</code>","<code>0x8740</code>","<code>0x4087</code>","<code>0x407</code>"],answer:0,why:"Only the low 3 bits of NR24 count, which gives 7. They go above the 8 bits of NR23."},
+ {q:"From Lesson 34: why leave the empty <code>case:</code> out of a <code>switch</code> on an enum?",options:["It's slower","Odin doesn't allow it","So the compiler tells you when a new name isn't handled","It would match every value first"],answer:2,why:"With an empty case, a new name silently gets the default. Without it, you get an Unhandled switch case error."}
+]};
+</script>
+</main></body></html>

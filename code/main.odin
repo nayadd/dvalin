@@ -35,12 +35,24 @@ main :: proc() {
         defer rl.CloseWindow()
 
         rl.SetTargetFPS(60)
-
+        
+        rl.InitAudioDevice()
+        defer rl.CloseAudioDevice()
+        
+        rl.SetAudioStreamBufferSizeDefault(AUDIO_BUFFER)
+        
+        stream := rl.LoadAudioStream(48000, 32, 1)
+        defer rl.UnloadAudioStream(stream)
+        
+        rl.PlayAudioStream(stream)
+        
         for !rl.WindowShouldClose() {
             b.buttons = read_keys()
             // if b.buttons != 0 do fmt.printfln("%02X", b.buttons) // prints out the buttons pressed
             if rl.IsKeyPressed(.G) do green_palette = !green_palette
             run_frame(&cpu)
+            play_samples(&cpu, stream)
+            
             // b.io[BGP] = 0x1B // background reversed: dark screen, light text
             // b.io[OBP0] = 0x1B // light letters (0xE4 for dark; 0 makes them invisible)
             // b.io[LCDC] |= 0x02     // sprites on
@@ -67,6 +79,7 @@ run_frame :: proc(cpu: ^Cpu) -> int{
         c := step(cpu)
         timer_tick(cpu.bus, c)
         ppu_tick(cpu.bus, c)
+        apu_tick(cpu.bus, c)
         cycles += c
         if cpu.bus.io[0x02] == 0x81 {
             fmt.print(rune(cpu.bus.io[0x01]))

@@ -9,3 +9,4 @@
 - No Claude co-author line (or other attribution) in commit messages for this repo.
 - Keep the README current with each lesson commit: the status table, and a new screenshot (in `assets/`) whenever the emulator shows something visibly new.
 - Name test procs with a `_test` suffix (e.g. `rlca_test`), so they never clash with the user's own procs.
+- Order agreed on 2026-12-26, after Lesson 34: sound (one channel at a time), then 8x16 sprites and the 10-sprite limit, then MBC5.

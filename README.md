@@ -22,7 +22,7 @@ Named after Dvalin (or Dvalinn), a dwarf craftsman of Norse myth, as a nod to Od
 
 ## Status
 
-Work in progress. The CPU is complete and passes all of Blargg's CPU tests, and **Tetris and Pokémon Red are playable**, without sound. Super Mario Land runs and scrolls, thanks to MBC1 bank switching and line-by-line drawing. Games with a battery keep their saves in a `.sav` file. Sound comes next.
+Work in progress. The CPU is complete and passes all of Blargg's CPU tests, and **Tetris and Pokémon Red are playable**. Super Mario Land runs and scrolls, thanks to MBC1 bank switching and line-by-line drawing. Games with a battery keep their saves in a `.sav` file. Sound has started: one of the four channels plays, and it already carries the Tetris melody.
 
 | Part | Status |
 |---|---|
@@ -37,14 +37,14 @@ Work in progress. The CPU is complete and passes all of Blargg's CPU tests, and 
 | Joypad input | done (keyboard: arrows, X, Z, Enter, Backspace) |
 | Cartridge banking (MBC1/3/5) | started: MBC1 (up to 512 KB) and MBC3 (up to 2 MB, no clock), with 32 KB of cartridge RAM |
 | Save games | done: battery-backed RAM is kept in a `.sav` file |
-| Sound (APU) | not started |
+| Sound (APU) | started: channel 2 (pulse), without fading or note lengths |
 
 ### Roadmap
 
 1. ~~Background and sprite rendering~~ done
 2. ~~Joypad input: **Tetris playable**~~ done
 3. MBC1/3/5 and save RAM: Pokémon Red, Link's Awakening (MBC1, MBC3 and save RAM done)
-4. Sound
+4. Sound (first channel done)
 
 ## Running it
 
@@ -81,6 +81,7 @@ code/           the emulator (package gb)
   cpu.odin      registers, flags, instruction decoding and execution
   bus.odin      the memory map: ROM, VRAM, WRAM, I/O, HRAM
   cartridge.odin  which chip the cartridge has, and its bank mask
+  apu.odin      sound: turns the channels into samples and plays them
   save.odin     loads and writes save files
   main.odin     loads a ROM and runs it
   tests/        unit tests (package tests)
