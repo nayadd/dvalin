@@ -1,0 +1,214 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Lesson 36 · Fade and stop</title>
+<link rel="stylesheet" href="../assets/style.css"><script src="../assets/quiz.js"></script></head><body><main>
+<div class="kicker">Lesson 36 · Milestone: sound</div>
+<h1>Fade and stop</h1>
+<p class="lede">Your notes start, but they never fade and never end. Today you add both, and channel 2 starts to sound like a Game Boy. About 45 minutes, in two halves you can do on different days.</p>
+
+<h2>A slow clock</h2>
+<p>Fading and stopping happen slowly compared with the wave itself. The sound chip has a separate clock for them, which ticks <strong>512 times per second</strong>. That's once every <strong>8192 cycles</strong>. It counts 0 to 7 and starts again, and each job happens only on some of the ticks:</p>
+<pre><code>step      0    1    2    3    4    5    6    7
+length    x         x         x         x          every 2nd tick
+envelope  x                                        every 8th tick</code></pre>
+<p>So the length moves 256 times per second, and the envelope 64 times.</p>
+<p class="sidenote">On the real chip, this clock comes from the <code>DIV</code> register, so a game that writes to <code>DIV</code> disturbs it a little. We use a counter of our own, which is simpler. From Pan Docs: <a href="https://gbdev.io/pandocs/Audio_details.html#div-apu">DIV-APU</a>.</p>
+
+<h2>The envelope: fading</h2>
+<p>The game sets it in the low half of NR22 (<code>FF17</code>), next to the volume:</p>
+<table>
+<tr><th>Bits</th><th>Meaning</th></tr>
+<tr><td>7–4</td><td>the volume at the start (Lesson 35)</td></tr>
+<tr><td>3</td><td>the direction: 1 is up, 0 is down</td></tr>
+<tr><td>2–0</td><td>the <strong>pace</strong>: how many envelope ticks between changes. 0 means no fading</td></tr>
+</table>
+<p>For example, <code>0xF2</code> starts at 15 and goes down by 1 every 2 ticks. That's 32 steps per second, so the note fades out in about half a second, like a plucked string.</p>
+<p>The volume stops at 0 on the way down, and at 15 on the way up.</p>
+
+<h2>Check yourself</h2>
+<div data-quiz="env"></div>
+
+<h2>Your task: first half</h2>
+<div class="task">
+<h3>Notes that fade</h3>
+<ol>
+<li>Add <code>env_timer: int</code> to <code>Pulse</code>. It counts envelope ticks since the last change.</li>
+<li><code>pulse_envelope :: proc(p: ^Pulse, envelope: u8)</code>, in <code>apu.odin</code>. It's called once per envelope tick, and <code>envelope</code> is the value of NR22. If the pace is 0, do nothing. Otherwise count one tick. When the count reaches the pace, set it back to 0 and move <code>p.volume</code> by one, up or down, staying between 0 and 15.</li>
+<li>In <code>bus_write</code>, a trigger also sets <code>b.ch2.env_timer</code> to 0.</li>
+<li>Add the slow clock to <code>Bus</code>: <code>seq_cycles: int</code> and <code>seq_step: int</code>.</li>
+<li>In <code>apu_tick</code>, collect cycles in <code>seq_cycles</code>. For every 8192, move <code>seq_step</code> on by one, with 0 after 7. When the new step is 0, call <code>pulse_envelope</code> for channel 2.</li>
+<li>Save these tests as <code>code/tests/envelope_test.odin</code>. Run <code>envelope_down_test</code>, <code>envelope_up_test</code>, <code>envelope_off_test</code>, then <code>envelope_clock_test</code>.</li>
+</ol>
+<p class="sidenote">Hint for step 2: check the limit <em>before</em> you change the volume. It's a <code>u8</code>, so 0 minus 1 is 255, not -1, and <code>clamp</code> afterwards can't tell what happened.</p>
+<p class="sidenote">Hint for step 5: it's the same jar as in <code>pulse_tick</code>, a third time.</p>
+</div>
+<pre><code>package tests
+import "core:testing"
+import gb ".."
+
+@(test)
+envelope_down_test :: proc(t: ^testing.T) {
+	p := gb.Pulse{volume = 3}
+	gb.pulse_envelope(&amp;p, 0xF2)                             // down, pace 2: every second call
+	testing.expect_value(t, p.volume, 3)
+	gb.pulse_envelope(&amp;p, 0xF2)
+	testing.expect_value(t, p.volume, 2)
+	gb.pulse_envelope(&amp;p, 0xF2)
+	testing.expect_value(t, p.volume, 2)
+	for _ in 0..&lt;20 do gb.pulse_envelope(&amp;p, 0xF2)
+	testing.expect_value(t, p.volume, 0)                    // it stops at 0 and doesn't wrap around
+}
+
+@(test)
+envelope_up_test :: proc(t: ^testing.T) {
+	p := gb.Pulse{volume = 13}
+	gb.pulse_envelope(&amp;p, 0x09)                             // up, pace 1: every call
+	testing.expect_value(t, p.volume, 14)
+	for _ in 0..&lt;20 do gb.pulse_envelope(&amp;p, 0x09)
+	testing.expect_value(t, p.volume, 15)                   // 15 is the loudest
+}
+
+@(test)
+envelope_off_test :: proc(t: ^testing.T) {
+	p := gb.Pulse{volume = 7}
+	for _ in 0..&lt;20 {
+		gb.pulse_envelope(&amp;p, 0xF0)                     // pace 0: the volume stays as it is
+		gb.pulse_envelope(&amp;p, 0xF8)
+	}
+	testing.expect_value(t, p.volume, 7)
+}
+
+@(test)
+envelope_clock_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	gb.bus_write(&amp;b, 0xFF17, 0xF1)                          // volume F, down, pace 1
+	gb.bus_write(&amp;b, 0xFF19, 0x87)
+	for _ in 0..&lt;65536 / 4 - 1 do gb.apu_tick(&amp;b, 4)        // 8 ticks of 8192 cycles, minus the last 4 cycles
+	testing.expect_value(t, b.ch2.volume, 15)
+	gb.apu_tick(&amp;b, 4)
+	testing.expect_value(t, b.ch2.volume, 14)
+	for _ in 0..&lt;65536 / 4 do gb.apu_tick(&amp;b, 4)
+	testing.expect_value(t, b.ch2.volume, 13)
+	b.ch2.env_timer = 5
+	gb.bus_write(&amp;b, 0xFF19, 0x87)                          // a new trigger starts from the top
+	testing.expect_value(t, b.ch2.volume, 15)
+	testing.expect_value(t, b.ch2.env_timer, 0)
+}</code></pre>
+<p>That's 169 tests passing, and a good place to stop for the day. Try a game first: you should already hear the notes fade.</p>
+
+<h2>The length: stopping</h2>
+<p>A game can also start a note and let the chip stop it. Two registers are involved:</p>
+<table>
+<tr><th>Register</th><th>Bits</th><th>Meaning</th></tr>
+<tr><td>NR21 (<code>FF16</code>)</td><td>5–0</td><td>writing here sets the time left to <strong>64 minus this number</strong></td></tr>
+<tr><td>NR24 (<code>FF19</code>)</td><td>6</td><td>1 means the length counts. 0 means the note goes on</td></tr>
+</table>
+<p>On each length tick, if bit 6 is set, the time left goes down by one. When it <strong>reaches</strong> 0, the channel turns off.</p>
+<h3>On and off</h3>
+<p>So a channel needs to know whether it's <strong>on</strong>. That's not the same as volume 0: a channel at volume 0 can still fade up. These are the rules:</p>
+<table>
+<tr><th>What happens</th><th>The channel</th></tr>
+<tr><td>a trigger</td><td>turns on, and if the time left is 0, it becomes 64</td></tr>
+<tr><td>the length reaches 0</td><td>turns off</td></tr>
+<tr><td>a write to NR22 with the top 5 bits all 0</td><td>turns off at once</td></tr>
+<tr><td>a trigger while those 5 bits are all 0</td><td>stays off</td></tr>
+</table>
+<p class="sidenote">Why those 5 bits? They're the volume and the direction. "Start at 0 and go down" can never make a sound, so the chip uses it as an off switch.</p>
+
+<h2>Your task: second half</h2>
+<div class="task">
+<h3>Notes that stop</h3>
+<ol start="7">
+<li>Add <code>on: bool</code> and <code>length: int</code> to <code>Pulse</code>. <code>length</code> is the time left.</li>
+<li><code>pulse_level</code> returns 0 if the channel is off. This breaks <code>pulse_level_test</code>, because its pulse was never turned on. In <code>pulse_test.odin</code>, add <code>on = true</code> to it: <code>gb.Pulse{step = u8(step), volume = 9, on = true}</code>.</li>
+<li><code>pulse_length :: proc(p: ^Pulse, enabled: bool)</code>. If it's enabled and there's time left, take one off. If that makes it 0, turn the channel off.</li>
+<li>In <code>apu_tick</code>, call it on every even <code>seq_step</code>.</li>
+<li>In <code>bus_write</code>, add a case for <code>0xFF16</code> and one for <code>0xFF17</code>, and extend the trigger, following the rules above. Both new cases still store <code>v</code>.</li>
+<li>Save these tests as <code>code/tests/length_test.odin</code>. Run <code>length_count_test</code>, <code>channel_on_test</code>, then <code>length_clock_test</code>.</li>
+</ol>
+<p class="sidenote">Hint for step 11: which mask keeps the low 6 bits? And which one keeps the top 5? A comparison is already a <code>bool</code>, so you can store it straight into <code>on</code>, as you did with <code>ram_enabled</code>.</p>
+</div>
+<pre><code>package tests
+import "core:testing"
+import gb ".."
+
+@(test)
+length_count_test :: proc(t: ^testing.T) {
+	p := gb.Pulse{on = true, length = 2}
+	gb.pulse_length(&amp;p, false)                              // not enabled: nothing moves
+	testing.expect_value(t, p.length, 2)
+	gb.pulse_length(&amp;p, true)
+	testing.expect_value(t, p.on, true)
+	gb.pulse_length(&amp;p, true)                               // it reaches 0: the note ends
+	testing.expect_value(t, p.on, false)
+	gb.pulse_length(&amp;p, true)                               // and it stays at 0
+	testing.expect_value(t, p.length, 0)
+}
+
+@(test)
+channel_on_test :: proc(t: ^testing.T) {
+	p := gb.Pulse{step = 7, volume = 9}
+	testing.expect_value(t, gb.pulse_level(p, 0), 0)        // off: silent, whatever the volume is
+	p.on = true
+	testing.expect_value(t, gb.pulse_level(p, 0), 9)
+
+	b: gb.Bus
+	gb.bus_write(&amp;b, 0xFF17, 0xF0)
+	testing.expect_value(t, b.ch2.on, false)                // no trigger yet
+	gb.bus_write(&amp;b, 0xFF19, 0x87)
+	testing.expect_value(t, b.ch2.on, true)
+	gb.bus_write(&amp;b, 0xFF17, 0x08)                          // volume 0, but the direction bit is set: still on
+	testing.expect_value(t, b.ch2.on, true)
+	gb.bus_write(&amp;b, 0xFF17, 0x07)                          // the top 5 bits are 0: off at once
+	testing.expect_value(t, b.ch2.on, false)
+	gb.bus_write(&amp;b, 0xFF19, 0x87)                          // and a trigger can't turn it on
+	testing.expect_value(t, b.ch2.on, false)
+}
+
+@(test)
+length_clock_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	gb.bus_write(&amp;b, 0xFF16, 0x80 | 61)                     // 64 - 61 = 3 ticks
+	gb.bus_write(&amp;b, 0xFF17, 0xF0)
+	gb.bus_write(&amp;b, 0xFF19, 0xC7)                          // trigger, with the length enabled
+	testing.expect_value(t, b.io[0x16], 0x80 | 61)
+	for _ in 0..&lt;3 * 16384 / 4 - 1 do gb.apu_tick(&amp;b, 4)    // the length moves every 16384 cycles
+	testing.expect_value(t, b.ch2.on, true)
+	gb.apu_tick(&amp;b, 4)
+	testing.expect_value(t, b.ch2.on, false)
+	gb.bus_write(&amp;b, 0xFF19, 0xC7)                          // the length ran out: a trigger makes it 64
+	testing.expect_value(t, b.ch2.on, true)
+	testing.expect_value(t, b.ch2.length, 64)
+	gb.bus_write(&amp;b, 0xFF19, 0x87)                          // trigger without the length: it plays on
+	for _ in 0..&lt;70 * 16384 / 4 do gb.apu_tick(&amp;b, 4)
+	testing.expect_value(t, b.ch2.on, true)
+}</code></pre>
+<p>All 172 tests should pass.</p>
+
+<h2>Try it</h2>
+<p>I made a second tune. It plays the same melody twice: first with notes that fade, then with short notes that the length cuts off. From the <code>code</code> folder:</p>
+<pre><code>odin run . -- ../assets/tune-fading.gb</code></pre>
+<p>Then play Tetris and Pokémon Red. This is the volume of channel 2 in Tetris's menu, written down every 4 frames while the melody plays:</p>
+<pre><code>87687687654387687687653287687687654</code></pre>
+<p>Each time it jumps back to 8, a new note starts. The short notes only get down to 6, and the long ones fade to 2 or 3. Last time, all of them were a flat 8.</p>
+<table>
+<tr><th>If you hear</th><th>Look at</th></tr>
+<tr><td>no change at all</td><td>does <code>apu_tick</code> call <code>pulse_envelope</code>?</td></tr>
+<tr><td>notes that fade, then come back loud</td><td>the volume went below 0 and wrapped around</td></tr>
+<tr><td>nothing in the second half of the tune</td><td><code>64 -</code> the number, and the reload on trigger</td></tr>
+</table>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://gbdev.io/pandocs/Audio_Registers.html#ff12--aud1env-channel-1-volume--envelope">Pan Docs: volume and envelope</a>. It's written for channel 1, which has the same bits, and that's our next lesson.</p>
+
+<div class="callout ask"><strong>Stuck or curious?</strong> Ask me anything, or say "check it" after any step. Next time: channel 1, with the procs you already have.</div>
+
+<nav class="course"><a href="0035-the-first-note.html">← Lesson 35: the first note</a><a href="../reference/glossary.html">Glossary</a><span>Lesson 37: channel 1 →</span></nav>
+<script>
+window.QUIZZES={env:[
+ {q:"NR22 is <code>0xA3</code>. What does the note do?",options:["Starts at 10 and fades down","Starts at 10 and gets louder","Starts at 3 and stays there","Starts at 10 and stays there"],answer:0,why:"The low half is 0011: bit 3 is 0, so down, with a pace of 3."},
+ {q:"With <code>0xF1</code>, how long until the volume reaches 0?",options:["15 cycles","About a quarter of a second","About 2 seconds","It never does"],answer:1,why:"15 changes, one for each of the 64 envelope ticks in a second: 15 / 64 is about 0.23 seconds."},
+ {q:"Which value starts silent and fades <em>in</em>?",options:["<code>0x00</code>","<code>0x07</code>","<code>0x0A</code>","<code>0xF8</code>"],answer:2,why:"Volume 0, then 1010: bit 3 is 1, so up, with a pace of 2. The first two switch the channel off."},
+ {q:"<code>p.volume</code> is a <code>u8</code> holding 0, and you subtract 1. What does it hold?",options:["-1","0","255","Odin stops the program"],answer:2,why:"A u8 wraps around. A silent note would jump to the loudest volume, so check before you subtract."},
+ {q:"From Lesson 35: a program has <code>volume := 5</code>. Inside an <code>if</code>, it runs <code>volume := 3</code>. What is <code>volume</code> after the <code>if</code>?",options:["3","5","8","It doesn't compile"],answer:1,why:"The := makes a second variable that lives only inside the braces. To change the first one, use =."}
+]};
+</script>
+</main></body></html>

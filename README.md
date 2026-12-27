@@ -22,7 +22,7 @@ Named after Dvalin (or Dvalinn), a dwarf craftsman of Norse myth, as a nod to Od
 
 ## Status
 
-Work in progress. The CPU is complete and passes all of Blargg's CPU tests, and **Tetris and Pokémon Red are playable**. Super Mario Land runs and scrolls, thanks to MBC1 bank switching and line-by-line drawing. Games with a battery keep their saves in a `.sav` file. Sound has started: one of the four channels plays, and it already carries the Tetris melody.
+Work in progress. The CPU is complete and passes all of Blargg's CPU tests, and **Tetris and Pokémon Red are playable**. Super Mario Land runs and scrolls, thanks to MBC1 bank switching and line-by-line drawing. Games with a battery keep their saves in a `.sav` file. Sound has started: one of the four channels plays, with notes that fade and stop, and it already carries the Tetris melody.
 
 | Part | Status |
 |---|---|
@@ -37,7 +37,7 @@ Work in progress. The CPU is complete and passes all of Blargg's CPU tests, and 
 | Joypad input | done (keyboard: arrows, X, Z, Enter, Backspace) |
 | Cartridge banking (MBC1/3/5) | started: MBC1 (up to 512 KB) and MBC3 (up to 2 MB, no clock), with 32 KB of cartridge RAM |
 | Save games | done: battery-backed RAM is kept in a `.sav` file |
-| Sound (APU) | started: channel 2 (pulse), without fading or note lengths |
+| Sound (APU) | started: channel 2 (pulse), with volume envelope and note length |
 
 ### Roadmap
 

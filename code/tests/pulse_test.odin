@@ -29,7 +29,7 @@ pulse_level_test :: proc(t: ^testing.T) {
 	for duty in 0..<4 {
 		high := 0
 		for step in 0..<8 {
-			level := gb.pulse_level(gb.Pulse{step = u8(step), volume = 9}, u8(duty))
+			level := gb.pulse_level(gb.Pulse{step = u8(step), volume = 9, on = true}, u8(duty))
 			testing.expectf(t, level == 0 || level == 9, "the level should be 0 or the volume, got %v", level)
 			if level == 9 do high += 1
 		}
