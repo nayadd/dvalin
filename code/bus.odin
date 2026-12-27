@@ -23,12 +23,14 @@ Bus :: struct{
     screen:        [SCREEN_H][SCREEN_W]u8,
     ram_enabled:   bool,
     ram_bank:      u8,
+    ch1:           Pulse,
     ch2:           Pulse,
     sample_cycles: int, 
     samples:       [4096]f32,
     sample_count:  int,
     seq_cycles:    int,
-    seq_step:      int
+    seq_step:      int,
+    sweep_timer:   int
 }
 
 bus_read :: proc(b: ^Bus, addr: u16) -> u8 {
@@ -75,18 +77,21 @@ bus_write :: proc(b: ^Bus, addr: u16, v:u8) {
         case 0xFE00..=0xFE9F: b.oam[addr - 0xFE00] = v
         case 0xFF04:          b.io[DIV] = 0
                               b.div_cycles = 0
+        case 0xFF11:          b.io[NR11] = v
+                              b.ch1.length = 64 - int(v & 0x3F)
+        case 0xFF12:          b.io[NR12] = v
+                              if v & 0xF8 == 0 do b.ch1.on = false   
+        case 0xFF14:          b.io[NR14] = v
+                              if v & 0x80 != 0 {
+                                pulse_trigger(&b.ch1, b.io[NR12])
+                                b.sweep_timer = 0
+                              }                                                        
         case 0xFF16:          b.io[NR21] = v
                               b.ch2.length = 64 - int(v & 0x3F)
         case 0xFF17:          b.io[NR22] = v
                               if v & 0xF8 == 0 do b.ch2.on = false
         case 0xFF19:          b.io[NR24] = v
-                              if v & 0x80 != 0 {
-                                b.ch2.volume = b.io[NR22] >> 4
-                                b.ch2.timer = 0
-                                b.ch2.env_timer = 0
-                                b.ch2.on = b.io[NR22] & 0xF8 != 0
-                                if b.ch2.length == 0 do b.ch2.length = 64
-                              }
+                              if v & 0x80 != 0 do pulse_trigger(&b.ch2, b.io[NR22])
         case 0xFF41:          b.io[STAT] = (v & 0x78) | (b.io[STAT] & 0x07)
         case 0xFF44:
         case 0xFF46:          b.io[addr - 0xFF00] = v

@@ -1,8 +1,13 @@
 package gb
 
 import rl "vendor:raylib"
-
 AUDIO_BUFFER :: 1600
+NR10 :: 0x10
+NR11 :: 0x11
+NR12 :: 0x12
+NR13 :: 0x13
+NR14 :: 0x14
+
 NR21 :: 0x16
 NR22 :: 0x17
 NR23 :: 0x18
@@ -40,21 +45,46 @@ apu_tick :: proc(b: ^Bus, cycles: int){
         b.seq_cycles -= 8192
         b.seq_step += 1
         if b.seq_step > 7 do b.seq_step = 0
-        if b.seq_step == 0 do pulse_envelope(&b.ch2, b.io[NR22])
-        if b.seq_step %2 == 0  do pulse_length(&b.ch2, b.io[NR24] & 0x40 != 0)
+        if b.seq_step == 0 {
+            pulse_envelope(&b.ch1, b.io[NR12]) 
+            pulse_envelope(&b.ch2, b.io[NR22])
+        }
+        if b.seq_step %2 == 0 {
+            pulse_length(&b.ch1, b.io[NR14] & 0x40 != 0)
+            pulse_length(&b.ch2, b.io[NR24] & 0x40 != 0)
+        }
+        if b.seq_step % 4 == 2 do sweep_tick(b)
     }
-    period := int(b.io[NR24] & 0x07) << 8 | int(b.io[NR23])
+
+    period := pulse_period(b.io[NR13], b.io[NR14])
+    pulse_tick(&b.ch1, period, cycles)
+    
+    period = pulse_period(b.io[NR23], b.io[NR24])
     pulse_tick(&b.ch2, period, cycles)
+
     b.sample_cycles += cycles * 800
     for b.sample_cycles >= 70224{
         b.sample_cycles -= 70224
         if b.sample_count < len(b.samples){
-            level := pulse_level(b.ch2, b.io[NR21] >> 6)
+            level := pulse_level(b.ch1, b.io[NR11] >> 6)
+            level += pulse_level(b.ch2, b.io[NR21] >> 6)
             b.samples[b.sample_count] = f32(level) / 60
             b.sample_count += 1
         }
         
     }
+}
+
+pulse_period :: proc(low, high: u8) -> int {
+    return int(high & 0x07) << 8 | int(low)
+}
+
+pulse_trigger :: proc(p: ^Pulse, envelope: u8) {
+    p.volume = envelope >> 4
+    p.timer = 0
+    p.env_timer = 0
+    p.on = envelope & 0xF8 != 0
+    if p.length == 0 do p.length = 64
 }
 
 play_samples :: proc(cpu: ^Cpu, stream: rl.AudioStream){
@@ -89,3 +119,36 @@ pulse_length :: proc(p: ^Pulse, enabled: bool){
     p.length -= 1
     if p.length == 0 do p.on = false
 }
+
+sweep_period :: proc(period: int, sweep: u8) -> int {
+    step := sweep & 0x07
+    direction := sweep & 0x8
+
+    change := period >> step
+
+    next := direction != 0 ? period - change : period + change
+
+    return next
+}
+
+sweep_tick :: proc(b: ^Bus){
+    pace := int(b.io[NR10] >> 4 & 0x7)
+    step := int(b.io[NR10]) & 0x7
+
+    if pace == 0 do return              // 1. no sweep
+    b.sweep_timer += 1                  // 2. count this tick
+    if b.sweep_timer < pace do return   // 3. not yet
+    b.sweep_timer = 0                   // 4. start again
+
+    period := pulse_period(b.io[NR13], b.io[NR14])
+    next := sweep_period(period, b.io[NR10])
+
+    if next > 2047 {
+        b.ch1.on=false
+    }else{
+        if step != 0 {
+           b.io[NR13] = u8(next & 0xFF)
+           b.io[NR14] = b.io[NR14] & 0xF8 | u8(next >> 8) 
+        } 
+    }
+}   

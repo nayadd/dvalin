@@ -1,0 +1,218 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Lesson 37 · Channel 1</title>
+<link rel="stylesheet" href="../assets/style.css"><script src="../assets/quiz.js"></script></head><body><main>
+<div class="kicker">Lesson 37 · Milestone: sound</div>
+<h1>A second voice</h1>
+<p class="lede">Channel 1 is a twin of channel 2 with one extra trick: it can slide its pitch. Today you reuse almost everything you've written, then build the slide. About 45 minutes, in two halves you can do on different days.</p>
+
+<h2>The twin</h2>
+<p>The registers have the same layout, five addresses lower:</p>
+<table>
+<tr><th>What</th><th>Channel 1</th><th>Channel 2</th></tr>
+<tr><td>sweep</td><td>NR10, <code>FF10</code></td><td>doesn't have one</td></tr>
+<tr><td>duty and length</td><td>NR11, <code>FF11</code></td><td>NR21, <code>FF16</code></td></tr>
+<tr><td>volume and envelope</td><td>NR12, <code>FF12</code></td><td>NR22, <code>FF17</code></td></tr>
+<tr><td>period, low 8 bits</td><td>NR13, <code>FF13</code></td><td>NR23, <code>FF18</code></td></tr>
+<tr><td>trigger, length on, period high</td><td>NR14, <code>FF14</code></td><td>NR24, <code>FF19</code></td></tr>
+</table>
+<p><code>pulse_tick</code>, <code>pulse_level</code>, <code>pulse_envelope</code> and <code>pulse_length</code> don't know which channel they work on. You pass them a pulse and its settings, so they're ready for this one.</p>
+
+<h2>Refactor first</h2>
+<p>Two pieces of channel 2 aren't in a proc yet: joining the period, and the lines that run on a trigger. You could copy them and change the names. But then every later fix has to be made twice, and one copy gets forgotten.</p>
+<p>So take them out into procs <em>before</em> you add channel 1, while nothing new can be wrong. If all 172 tests still pass, the move was safe.</p>
+
+<h2>Mixing</h2>
+<p>Two sounds at the same moment are simply added together. That's all a mixer does. One level is at most 15, so two make at most 30, and <code>/ 60</code> still has room for the other two channels.</p>
+
+<h2>Your task: first half</h2>
+<div class="task">
+<h3>Channel 1</h3>
+<ol>
+<li>Write <code>pulse_period :: proc(low, high: u8) -&gt; int</code> with the period line from <code>apu_tick</code>, and use it there for channel 2.</li>
+<li>Write <code>pulse_trigger :: proc(p: ^Pulse, envelope: u8)</code> with the lines inside your trigger's <code>if</code>, and use it there for channel 2. <code>envelope</code> is the value of NR22. Run all your tests: still 172.</li>
+<li>Add the constants <code>NR10</code> to <code>NR14</code> (<code>0x10</code> to <code>0x14</code>), and <code>ch1: Pulse</code> in <code>Bus</code>.</li>
+<li>In <code>bus_write</code>, add the cases <code>0xFF11</code>, <code>0xFF12</code> and <code>0xFF14</code>. They do for channel 1 what your three cases for channel 2 do.</li>
+<li>In <code>apu_tick</code>, give channel 1 its envelope, its length and its <code>pulse_tick</code>, next to channel 2's.</li>
+<li>Where you make a sample, add the two levels.</li>
+<li>Save these tests as <code>code/tests/channel1_test.odin</code>. Run <code>channel1_trigger_test</code>, <code>channel1_clock_test</code>, then <code>two_channels_test</code>.</li>
+</ol>
+<p class="sidenote">Hint for step 2: inside the proc, <code>b.ch2.volume</code> becomes <code>p.volume</code>, and <code>b.io[NR22]</code> becomes <code>envelope</code>.</p>
+<p class="sidenote">Watch out in steps 4 and 5: when you copy a line, change <em>every</em> 2 to a 1. A channel 1 line that reads a channel 2 register is easy to miss, and the tests look for it.</p>
+</div>
+<pre><code>package tests
+import "core:testing"
+import gb ".."
+
+@(test)
+channel1_trigger_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	gb.bus_write(&amp;b, 0xFF11, 0x80 | 61)                     // 3 length ticks
+	gb.bus_write(&amp;b, 0xFF12, 0xA1)
+	gb.bus_write(&amp;b, 0xFF14, 0x07)                          // not a trigger
+	testing.expect_value(t, b.ch1.on, false)
+	gb.bus_write(&amp;b, 0xFF14, 0x87)                          // trigger
+	testing.expect_value(t, b.ch1.on, true)
+	testing.expect_value(t, b.ch1.volume, 0xA)
+	testing.expect_value(t, b.ch1.length, 3)
+	testing.expect_value(t, b.ch2.on, false)                // channel 2 isn't touched
+	testing.expect_value(t, b.ch2.volume, 0)
+	gb.bus_write(&amp;b, 0xFF12, 0x00)                          // off
+	testing.expect_value(t, b.ch1.on, false)
+}
+
+@(test)
+channel1_clock_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	gb.bus_write(&amp;b, 0xFF11, 0x80)                          // 64 length ticks
+	gb.bus_write(&amp;b, 0xFF12, 0xF1)                          // down by 1 at each envelope tick
+	gb.bus_write(&amp;b, 0xFF14, 0xC7)
+	for _ in 0..&lt;65536 / 4 do gb.apu_tick(&amp;b, 4)            // one envelope tick, four length ticks
+	testing.expect_value(t, b.ch1.volume, 14)
+	testing.expect_value(t, b.ch1.length, 60)
+	testing.expect_value(t, b.ch2.length, 0)
+}
+
+@(test)
+two_channels_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	gb.bus_write(&amp;b, 0xFF11, 0x80)
+	gb.bus_write(&amp;b, 0xFF12, 0xF0)
+	gb.bus_write(&amp;b, 0xFF13, 0xD6)                          // period 0x6D6 = 1750: 440 Hz
+	gb.bus_write(&amp;b, 0xFF14, 0x86)
+	for _ in 0..&lt;4 * 70224 / 4 do gb.apu_tick(&amp;b, 4)
+	waves := 0
+	for i in 1..&lt;b.sample_count {
+		if b.samples[i - 1] == 0 &amp;&amp; b.samples[i] &gt; 0 do waves += 1
+	}
+	testing.expectf(t, waves == 29 || waves == 30, "channel 1 alone: 440 Hz is 29 or 30 waves in 4 frames, got %v", waves)
+
+	start_note(&amp;b, 1500)                                    // channel 2 joins in
+	b.sample_count = 0
+	for _ in 0..&lt;4 * 70224 / 4 do gb.apu_tick(&amp;b, 4)
+	loudest: f32 = 0
+	for s in b.samples[:b.sample_count] do loudest = max(loudest, s)
+	testing.expect_value(t, loudest, 0.5)                   // both high at once: 30 / 60
+}</code></pre>
+<p>That's 175 tests passing, and a good place to stop for the day. Play Tetris or Pokémon: the music has two voices now.</p>
+
+<h2>The sweep</h2>
+<p>A jump, a laser, a falling bomb: many game sounds are one note whose pitch slides. Channel 1 does it by itself, from the settings in NR10:</p>
+<table>
+<tr><th>Bits</th><th>Meaning</th></tr>
+<tr><td>6–4</td><td>the <strong>pace</strong>: how many sweep ticks between changes. 0 means no sweep</td></tr>
+<tr><td>3</td><td>the direction of the period: 0 adds, 1 subtracts</td></tr>
+<tr><td>2–0</td><td>the <strong>step</strong>: how big each change is</td></tr>
+</table>
+<p>Careful: in the envelope, bit 3 set meant <em>up</em>. Here it means <em>down</em>.</p>
+<p>A sweep tick comes on <strong>steps 2 and 6</strong> of the slow clock, 128 times per second. Each change is a part of the period itself:</p>
+<pre><code>change = period &gt;&gt; step
+next   = period + change      or  period - change, if bit 3 is set</code></pre>
+<p>Shifting right by 1 halves a number, by 2 gives a quarter, and so on. So a <em>small</em> step is a <em>big</em> change. Starting at 1024 with a step of 2, going down: 1024, 768, 576…</p>
+<h3>Two rules</h3>
+<ul>
+<li>If <code>next</code> is above <strong>2047</strong>, it doesn't fit in 11 bits. The channel turns off, and the period stays as it was. Games use this on purpose, to end a rising sound.</li>
+<li>Otherwise, if the step isn't 0, <code>next</code> is written back into NR13 and NR14. That's how the pitch moves.</li>
+</ul>
+<p class="sidenote">From Pan Docs: <a href="https://gbdev.io/pandocs/Audio_details.html#pulse-channel-with-sweep-ch1">Pulse channel with sweep</a>. The real chip works on a private copy of the period, and checks for "too high" one change ahead. We leave both out: the sound ends a tiny bit later, and only unusual code would notice more.</p>
+
+<h2>Check yourself</h2>
+<div data-quiz="sweep"></div>
+
+<h2>Your task: second half</h2>
+<div class="task">
+<h3>The slide</h3>
+<ol start="8">
+<li><code>sweep_period :: proc(period: int, sweep: u8) -&gt; int</code>. It returns <code>next</code>, from the formula above. <code>sweep</code> is the value of NR10. It doesn't check the limit.</li>
+<li>Add <code>sweep_timer: int</code> to <code>Bus</code>. A trigger on channel 1 sets it to 0.</li>
+<li><code>sweep_tick :: proc(b: ^Bus)</code>, called once per sweep tick. It waits for the pace in the same way as <code>pulse_envelope</code>. When it's time, it gets <code>next</code> and follows the two rules.</li>
+<li>In <code>apu_tick</code>, call it on steps 2 and 6.</li>
+<li>Save these tests as <code>code/tests/sweep_test.odin</code>. Run <code>sweep_period_test</code>, <code>sweep_clock_test</code>, then <code>sweep_too_high_test</code>.</li>
+</ol>
+<p class="sidenote">Hint for step 10, the waiting: the story from last time still works. No sweep? Leave. One more tick. Not yet? Leave. Start again from 0. Then act.</p>
+<p class="sidenote">Hint for step 10, writing back: the low 8 bits go to NR13. The high 3 go to the bottom of NR14, but its other bits have to stay as they are, so clear 3 bits and join. You did that with STAT, in <code>0xFF41</code>. Write straight to <code>b.io</code>: with <code>bus_write</code>, the trigger bit could start the note again.</p>
+<p class="sidenote">Hint for step 11: 2 and 6 have the same remainder when you divide by 4.</p>
+</div>
+<pre><code>package tests
+import "core:testing"
+import gb ".."
+
+@(test)
+sweep_period_test :: proc(t: ^testing.T) {
+	testing.expect_value(t, gb.sweep_period(1024, 0x01), 1536)   // up by half
+	testing.expect_value(t, gb.sweep_period(1024, 0x02), 1280)   // up by a quarter
+	testing.expect_value(t, gb.sweep_period(1024, 0x09), 512)    // bit 3: down by half
+	testing.expect_value(t, gb.sweep_period(1000, 0x7F), 993)    // only the low 4 bits count: down by 1000 &gt;&gt; 7
+	testing.expect_value(t, gb.sweep_period(2000, 0x01), 3000)   // too high for the chip, but not this proc's problem
+}
+
+channel1_period :: proc(b: ^gb.Bus) -&gt; int {
+	return int(b.io[0x14] &amp; 0x07) &lt;&lt; 8 | int(b.io[0x13])
+}
+
+@(test)
+sweep_clock_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	gb.bus_write(&amp;b, 0xFF10, 0xAA)                          // pace 2, down, step 2 (bit 7 means nothing)
+	gb.bus_write(&amp;b, 0xFF12, 0xF0)
+	gb.bus_write(&amp;b, 0xFF13, 0x00)
+	gb.bus_write(&amp;b, 0xFF14, 0x84)                          // period 0x400
+	for _ in 0..&lt;32768 / 4 do gb.apu_tick(&amp;b, 4)            // one sweep tick: not yet
+	testing.expect_value(t, channel1_period(&amp;b), 0x400)
+	for _ in 0..&lt;32768 / 4 do gb.apu_tick(&amp;b, 4)            // two: 0x400 - 0x100
+	testing.expect_value(t, channel1_period(&amp;b), 0x300)
+	for _ in 0..&lt;65536 / 4 do gb.apu_tick(&amp;b, 4)            // two more: 0x300 - 0x0C0
+	testing.expect_value(t, channel1_period(&amp;b), 0x240)
+	testing.expect_value(t, b.ch1.on, true)
+	testing.expect_value(t, b.ch1.volume, 15)
+	gb.bus_write(&amp;b, 0xFF10, 0x0A)                          // pace 0: the sweep stops
+	for _ in 0..&lt;4 * 65536 / 4 do gb.apu_tick(&amp;b, 4)
+	testing.expect_value(t, channel1_period(&amp;b), 0x240)
+}
+
+@(test)
+sweep_too_high_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	gb.bus_write(&amp;b, 0xFF10, 0x11)                          // pace 1, up, step 1
+	gb.bus_write(&amp;b, 0xFF12, 0xF0)
+	gb.bus_write(&amp;b, 0xFF13, 0x00)
+	gb.bus_write(&amp;b, 0xFF14, 0x84)                          // 0x400
+	for _ in 0..&lt;32768 / 4 do gb.apu_tick(&amp;b, 4)            // 0x600: still fine
+	testing.expect_value(t, channel1_period(&amp;b), 0x600)
+	testing.expect_value(t, b.ch1.on, true)
+	for _ in 0..&lt;32768 / 4 do gb.apu_tick(&amp;b, 4)            // 0x900 is above 0x7FF: the note ends
+	testing.expect_value(t, b.ch1.on, false)
+	testing.expect_value(t, channel1_period(&amp;b), 0x600)     // and the period stays as it was
+
+	b.sweep_timer = 3
+	gb.bus_write(&amp;b, 0xFF14, 0x84)                          // a trigger starts the wait again
+	testing.expect_value(t, b.sweep_timer, 0)
+}</code></pre>
+<p>All 178 tests should pass.</p>
+
+<h2>Try it</h2>
+<p>A third tune, this time for two channels: <em>Ode to Joy</em> in harmony, then three slides. The first goes up, the second falls like a laser, and the third rises in steps until the sweep turns it off. From the <code>code</code> folder:</p>
+<pre><code>odin run . -- ../assets/tune-duet.gb</code></pre>
+<p>Then listen for slides in your games. Super Mario Land, Dr. Mario and Pokémon Red all use the sweep.</p>
+<table>
+<tr><th>If you hear</th><th>Look at</th></tr>
+<tr><td>only one voice</td><td>the sum in <code>apu_tick</code>, and the <code>0xFF14</code> case</td></tr>
+<tr><td>both voices always on the same note</td><td>channel 1 is reading NR23 or NR24</td></tr>
+<tr><td>harmony, but no slides</td><td>is <code>sweep_tick</code> called? Is the result written back?</td></tr>
+<tr><td>slides in the wrong direction</td><td>bit 3: set means subtract</td></tr>
+</table>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://gbdev.io/pandocs/Audio_Registers.html#sound-channel-1--pulse-with-period-sweep">Pan Docs: Sound Channel 1</a>. You now know every register in that section.</p>
+
+<div class="callout ask"><strong>Stuck or curious?</strong> Ask me anything, or say "check it" after any step. Next time: channel 3, which plays a wave the game draws itself.</div>
+
+<nav class="course"><a href="0036-fade-and-stop.html">← Lesson 36: fade and stop</a><a href="../reference/glossary.html">Glossary</a><span>Lesson 38: the wave channel →</span></nav>
+<script>
+window.QUIZZES={sweep:[
+ {q:"The period is 800 and NR10 is <code>0x1A</code>. What is the next period?",options:["1000","600","400","798"],answer:1,why:"0x1A: pace 1, bit 3 set so subtract, step 2. 800 >> 2 is 200, and 800 - 200 is 600."},
+ {q:"The period goes <em>down</em>. What happens to the pitch?",options:["It goes down","It goes up","It stays the same","The note gets quieter"],answer:0,why:"A step lasts (2048 - period) * 4 cycles. A smaller period makes longer steps, so a lower note."},
+ {q:"Which step makes the biggest change?",options:["7","4","1","They're all the same"],answer:2,why:"period >> 1 is half of the period. period >> 7 is only 1/128 of it."},
+ {q:"The period is 1500, going up with a step of 1. What happens?",options:["It becomes 2250","It becomes 2047","It wraps around to 202","The channel turns off, and the period stays 1500"],answer:3,why:"1500 + 750 is 2250, which is above 2047."},
+ {q:"From Lesson 36: why does <code>pulse_envelope</code> check <code>p.volume &gt; 0</code> before it subtracts?",options:["To save time","A <code>u8</code> at 0 minus 1 becomes 255","Odin stops the program at -1","Volume 0 turns the channel off"],answer:1,why:"It wraps around, and a silent note would come back at full volume."}
+]};
+</script>
+</main></body></html>
