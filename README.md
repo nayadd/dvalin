@@ -22,7 +22,7 @@ Named after Dvalin (or Dvalinn), a dwarf craftsman of Norse myth, as a nod to Od
 
 ## Status
 
-Work in progress. The CPU is complete and passes all of Blargg's CPU tests, and **Tetris and Pokémon Red are playable**. Super Mario Land runs and scrolls, thanks to MBC1 bank switching and line-by-line drawing. Games with a battery keep their saves in a `.sav` file. Sound is half done: both pulse channels play, with notes that fade, stop and slide. The wave and noise channels come next.
+Work in progress. The CPU is complete and passes all of Blargg's CPU tests, and **Tetris and Pokémon Red are playable**. Super Mario Land runs and scrolls, thanks to MBC1 bank switching and line-by-line drawing. Games with a battery keep their saves in a `.sav` file. Three of the four sound channels play: both pulse channels, with notes that fade, stop and slide, and the wave channel, which carries most games' bass lines. The noise channel comes next.
 
 | Part | Status |
 |---|---|
@@ -37,14 +37,14 @@ Work in progress. The CPU is complete and passes all of Blargg's CPU tests, and 
 | Joypad input | done (keyboard: arrows, X, Z, Enter, Backspace) |
 | Cartridge banking (MBC1/3/5) | started: MBC1 (up to 512 KB) and MBC3 (up to 2 MB, no clock), with 32 KB of cartridge RAM |
 | Save games | done: battery-backed RAM is kept in a `.sav` file |
-| Sound (APU) | started: channels 1 and 2 (pulse), with volume envelope, note length and pitch sweep |
+| Sound (APU) | channels 1 and 2 (pulse), with volume envelope, note length and pitch sweep; channel 3 (wave). Noise is still missing |
 
 ### Roadmap
 
 1. ~~Background and sprite rendering~~ done
 2. ~~Joypad input: **Tetris playable**~~ done
 3. MBC1/3/5 and save RAM: Pokémon Red, Link's Awakening (MBC1, MBC3 and save RAM done)
-4. Sound (two of four channels done)
+4. Sound (three of four channels done)
 
 ## Running it
 

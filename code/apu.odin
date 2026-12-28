@@ -13,6 +13,14 @@ NR22 :: 0x17
 NR23 :: 0x18
 NR24 :: 0x19
 
+NR30 :: 0x1A
+NR31 :: 0x1B
+NR32 :: 0x1C
+NR33 :: 0x1D
+NR34 :: 0x1E
+
+WAVE :: 0x30
+
 Pulse :: struct { 
    timer:     int,
    step:      u8,
@@ -52,6 +60,7 @@ apu_tick :: proc(b: ^Bus, cycles: int){
         if b.seq_step %2 == 0 {
             pulse_length(&b.ch1, b.io[NR14] & 0x40 != 0)
             pulse_length(&b.ch2, b.io[NR24] & 0x40 != 0)
+            pulse_length(&b.ch3, b.io[NR34] & 0x40 != 0)
         }
         if b.seq_step % 4 == 2 do sweep_tick(b)
     }
@@ -62,12 +71,16 @@ apu_tick :: proc(b: ^Bus, cycles: int){
     period = pulse_period(b.io[NR23], b.io[NR24])
     pulse_tick(&b.ch2, period, cycles)
 
+    period = pulse_period(b.io[NR33], b.io[NR34])
+    wave_tick(&b.ch3, period, cycles)
+
     b.sample_cycles += cycles * 800
     for b.sample_cycles >= 70224{
         b.sample_cycles -= 70224
         if b.sample_count < len(b.samples){
             level := pulse_level(b.ch1, b.io[NR11] >> 6)
             level += pulse_level(b.ch2, b.io[NR21] >> 6)
+            level += wave_level(b.ch3, b.io[WAVE:WAVE + 16], (b.io[NR32] >> 5)&0x3)
             b.samples[b.sample_count] = f32(level) / 60
             b.sample_count += 1
         }
@@ -151,4 +164,37 @@ sweep_tick :: proc(b: ^Bus){
            b.io[NR14] = b.io[NR14] & 0xF8 | u8(next >> 8) 
         } 
     }
-}   
+} 
+
+wave_tick :: proc(p: ^Pulse, period: int, cycles: int){
+    cps := (2048 - period) * 2
+    p.timer += cycles
+
+    for p.timer >= cps {
+        p.timer -= cps
+        p.step = (p.step +1) % 32
+    }
+}
+
+wave_level :: proc(p: Pulse, wave: []u8, volume: u8) -> u8 {
+    if p.on == false || volume == 0 do return 0 
+    pair := wave[p.step / 2]
+    level: u8
+
+    if p.step % 2 == 0 {
+        level = pair >> 4
+    } else {
+        level = pair & 0x0F
+    }
+
+    return level >> (volume - 1)
+
+}
+
+wave_trigger :: proc(p: ^Pulse, dac: u8) {
+    p.timer = 0
+    p.step = 0
+    p.on = dac & 0x80 != 0
+    if p.length == 0 do p.length = 256
+}
+

@@ -1,0 +1,177 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Lesson 38 · The wave channel</title>
+<link rel="stylesheet" href="../assets/style.css"><script src="../assets/quiz.js"></script></head><body><main>
+<div class="kicker">Lesson 38 · Milestone: sound</div>
+<h1>Draw your own wave</h1>
+<p class="lede">The pulse channels offer four shapes. Channel 3 lets the game draw its own. Today you play it, and your games get their bass line. About 40 minutes.</p>
+
+<h2>A wave in memory</h2>
+<p>A pulse is only ever high or low. Channel 3 plays <strong>32 steps</strong>, and each one can be any level from 0 to 15. The game writes them to a small piece of memory at <code>FF30–FF3F</code>, called <strong>wave RAM</strong>. This is what Tetris puts there for some of its music:</p>
+<figure><svg viewBox="0 0 596 150" role="img" aria-label="The 32 levels of a Tetris wave as bars: a small hump, then a taller one" style="width:100%;height:auto;fill:currentColor"><rect x="10" y="122" width="16" height="10"/><rect x="28" y="122" width="16" height="10"/><rect x="46" y="114" width="16" height="18"/><rect x="64" y="106" width="16" height="26"/><rect x="82" y="90" width="16" height="42"/><rect x="100" y="82" width="16" height="50"/><rect x="118" y="74" width="16" height="58"/><rect x="136" y="66" width="16" height="66"/><rect x="154" y="58" width="16" height="74"/><rect x="172" y="58" width="16" height="74"/><rect x="190" y="58" width="16" height="74"/><rect x="208" y="66" width="16" height="66"/><rect x="226" y="74" width="16" height="58"/><rect x="244" y="82" width="16" height="50"/><rect x="262" y="82" width="16" height="50"/><rect x="280" y="74" width="16" height="58"/><rect x="298" y="58" width="16" height="74"/><rect x="316" y="50" width="16" height="82"/><rect x="334" y="26" width="16" height="106"/><rect x="352" y="10" width="16" height="122"/><rect x="370" y="10" width="16" height="122"/><rect x="388" y="18" width="16" height="114"/><rect x="406" y="34" width="16" height="98"/><rect x="424" y="58" width="16" height="74"/><rect x="442" y="66" width="16" height="66"/><rect x="460" y="90" width="16" height="42"/><rect x="478" y="98" width="16" height="34"/><rect x="496" y="114" width="16" height="18"/><rect x="514" y="122" width="16" height="10"/><rect x="532" y="122" width="16" height="10"/><rect x="550" y="106" width="16" height="26"/><rect x="568" y="122" width="16" height="10"/><text x="10" y="147" font-size="12">step 0</text><text x="584" y="147" font-size="12" text-anchor="end">step 31</text></svg></figure>
+<pre><code>11 23 56 78 99 98 76 67 9A DF FE C9 85 42 11 31</code></pre>
+<p>That's 16 bytes for 32 levels, because a level from 0 to 15 needs only 4 bits. Each byte holds two, and the <strong>upper half plays first</strong>:</p>
+<pre><code>byte      0        1        2
+value     11       23       56
+step      0  1     2  3     4  5
+level     1  1     2  3     5  6</code></pre>
+<p>So for any step, <code>step / 2</code> is the byte. If the step is even, you want its upper half. If it's odd, the lower half.</p>
+
+<h2>The registers</h2>
+<table>
+<tr><th>Address</th><th>Name</th><th>What it does</th></tr>
+<tr><td><code>FF1A</code></td><td>NR30</td><td>bit 7: the on/off switch. If it's 0, the channel goes off at once, and can't be triggered</td></tr>
+<tr><td><code>FF1B</code></td><td>NR31</td><td>the length: the time left is <strong>256</strong> minus this number, and all 8 bits count</td></tr>
+<tr><td><code>FF1C</code></td><td>NR32</td><td>bits 6–5: the volume, see below</td></tr>
+<tr><td><code>FF1D</code></td><td>NR33</td><td>the low 8 bits of the period</td></tr>
+<tr><td><code>FF1E</code></td><td>NR34</td><td>trigger, length on, period high: the same as NR14 and NR24</td></tr>
+</table>
+<h3>The volume</h3>
+<p>There's no envelope, and only four settings:</p>
+<table>
+<tr><th>Bits 6–5</th><th>Volume</th><th>Level</th></tr>
+<tr><td>0</td><td>mute</td><td>0</td></tr>
+<tr><td>1</td><td>full</td><td>as it is</td></tr>
+<tr><td>2</td><td>half</td><td>shifted right by 1</td></tr>
+<tr><td>3</td><td>a quarter</td><td>shifted right by 2</td></tr>
+</table>
+<h3>The speed</h3>
+<pre><code>cycles per step = (2048 - period) * 2</code></pre>
+<p>That's <code>* 2</code>, where the pulse channels have <code>* 4</code>. The steps are twice as fast, but there are four times as many, so the same period sounds an octave lower. That suits a bass.</p>
+<p class="sidenote">From Pan Docs: <a href="https://gbdev.io/pandocs/Audio_Registers.html#sound-channel-3--wave-output">Sound Channel 3</a>. On the real chip, a new note doesn't start exactly on step 0, and wave RAM behaves strangely while the channel plays. We leave both out.</p>
+
+<h2>What you can reuse</h2>
+<p>Channel 3 needs a timer, a step, an on/off flag and a length. <code>Pulse</code> has all of those, plus a volume and an envelope timer that this channel won't use. So make it a <code>Pulse</code> too: two unused fields cost nothing, and <code>pulse_length</code> and <code>pulse_period</code> work for it without a change.</p>
+<p>What's really different gets its own procs: moving on, the level, and the trigger.</p>
+
+<h2>Check yourself</h2>
+<div data-quiz="wave"></div>
+
+<h2>Your task</h2>
+<div class="task">
+<h3>Channel 3</h3>
+<ol>
+<li>Add the constants <code>NR30</code> to <code>NR34</code> (<code>0x1A</code> to <code>0x1E</code>) and <code>WAVE :: 0x30</code>, and <code>ch3: Pulse</code> in <code>Bus</code>.</li>
+<li><code>wave_tick :: proc(p: ^Pulse, period: int, cycles: int)</code>. It's <code>pulse_tick</code> with two numbers changed.</li>
+<li><code>wave_level :: proc(p: Pulse, wave: []u8, volume: u8) -&gt; u8</code>. <code>wave</code> is the 16 bytes, and <code>volume</code> is a number from 0 to 3, from the table. Return 0 if the channel is off or muted. Otherwise pick the byte, then the right half of it, then apply the volume.</li>
+<li><code>wave_trigger :: proc(p: ^Pulse, dac: u8)</code>. <code>dac</code> is the value of NR30. Set the timer and the step to 0, turn the channel on if bit 7 of <code>dac</code> is set, and if the time left is 0, make it 256.</li>
+<li>In <code>bus_write</code>, add the cases <code>0xFF1A</code>, <code>0xFF1B</code> and <code>0xFF1E</code>.</li>
+<li>In <code>apu_tick</code>, give channel 3 its length and its <code>wave_tick</code>, and add its level to the mix.</li>
+<li>Save the tests below as <code>code/tests/wave_test.odin</code>. Run <code>wave_tick_test</code>, <code>wave_level_test</code>, <code>wave_trigger_test</code>, <code>wave_length_test</code>, then <code>wave_sound_test</code>.</li>
+</ol>
+<p class="sidenote">Hint for step 3, the halves: the upper half of a byte is <code>&gt;&gt; 4</code>, and the lower half is <code>&amp; 0x0F</code>. Both are values, so <code>? :</code> works well here.</p>
+<p class="sidenote">Hint for step 3, the volume: look at the table again. For 1, 2 and 3, the shift is always one less than the number. Handle 0 before that, because <code>0 - 1</code> on a <code>u8</code> is 255.</p>
+<p class="sidenote">Hint for step 6: the 16 bytes are part of <code>io</code>. You can pass a part of an array as a slice, without copying it: <code>b.io[WAVE:WAVE + 16]</code>.</p>
+</div>
+<pre><code>package tests
+import "core:testing"
+import gb ".."
+
+@(test)
+wave_tick_test :: proc(t: ^testing.T) {
+	p: gb.Pulse
+	gb.wave_tick(&amp;p, 0x740, 383)                            // (2048 - 0x740) * 2 = 384 cycles for each step
+	testing.expect_value(t, p.step, 0)
+	gb.wave_tick(&amp;p, 0x740, 1)
+	testing.expect_value(t, p.step, 1)
+	gb.wave_tick(&amp;p, 0x740, 30 * 384)                       // on to the last of the 32 steps
+	testing.expect_value(t, p.step, 31)
+	gb.wave_tick(&amp;p, 0x740, 384)                            // and around to the first
+	testing.expect_value(t, p.step, 0)
+}
+
+@(test)
+wave_level_test :: proc(t: ^testing.T) {
+	wave := [16]u8{0x01, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEF, 0xFE, 0xDC, 0xBA, 0x98, 0x76, 0x54, 0x32, 0x10}
+	for step in 0..&lt;32 {                                    // the levels go 0 to 15, then 15 to 0
+		full := u8(step &lt; 16 ? step : 31 - step)
+		p := gb.Pulse{step = u8(step), on = true}
+		testing.expectf(t, gb.wave_level(p, wave[:], 1) == full, "step %v: expected %v, got %v", step, full, gb.wave_level(p, wave[:], 1))
+		testing.expect_value(t, gb.wave_level(p, wave[:], 0), 0)         // mute
+		testing.expect_value(t, gb.wave_level(p, wave[:], 2), full / 2)  // half
+		testing.expect_value(t, gb.wave_level(p, wave[:], 3), full / 4)  // a quarter
+		p.on = false
+		testing.expect_value(t, gb.wave_level(p, wave[:], 1), 0)
+	}
+}
+
+@(test)
+wave_trigger_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	gb.bus_write(&amp;b, 0xFF1E, 0x87)                          // NR30 bit 7 is 0: it can't turn on
+	testing.expect_value(t, b.ch3.on, false)
+	gb.bus_write(&amp;b, 0xFF1A, 0x80)
+	testing.expect_value(t, b.ch3.on, false)                // allowed now, but not triggered yet
+	b.ch3.step = 9
+	b.ch3.timer = 5
+	b.ch3.length = 0
+	gb.bus_write(&amp;b, 0xFF1E, 0x07)                          // still not a trigger
+	testing.expect_value(t, b.ch3.on, false)
+	gb.bus_write(&amp;b, 0xFF1E, 0x87)
+	testing.expect_value(t, b.ch3.on, true)
+	testing.expect_value(t, b.ch3.step, 0)                  // the wave starts from its first step
+	testing.expect_value(t, b.ch3.timer, 0)
+	testing.expect_value(t, b.ch3.length, 256)
+	gb.bus_write(&amp;b, 0xFF1A, 0x00)                          // off at once
+	testing.expect_value(t, b.ch3.on, false)
+}
+
+@(test)
+wave_length_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	gb.bus_write(&amp;b, 0xFF1A, 0x80)
+	gb.bus_write(&amp;b, 0xFF1B, 0x9C)                          // 256 - 156 = 100: all 8 bits count
+	testing.expect_value(t, b.ch3.length, 100)
+	gb.bus_write(&amp;b, 0xFF1E, 0xC7)                          // trigger, with the length enabled
+	for _ in 0..&lt;100 * 16384 / 4 - 1 do gb.apu_tick(&amp;b, 4)
+	testing.expect_value(t, b.ch3.on, true)
+	gb.apu_tick(&amp;b, 4)
+	testing.expect_value(t, b.ch3.on, false)
+}
+
+@(test)
+wave_sound_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	for i in 0..&lt;8 do gb.bus_write(&amp;b, u16(0xFF30 + i), 0xFF)   // half of the wave high...
+	for i in 8..&lt;16 do gb.bus_write(&amp;b, u16(0xFF30 + i), 0x00)  // ...and half low
+	gb.bus_write(&amp;b, 0xFF1A, 0x80)
+	gb.bus_write(&amp;b, 0xFF1C, 0x40)                          // half volume: 7
+	gb.bus_write(&amp;b, 0xFF1D, 0xD6)                          // period 1750: 65536 / (2048 - 1750) = 220 Hz
+	gb.bus_write(&amp;b, 0xFF1E, 0x86)
+	for _ in 0..&lt;4 * 70224 / 4 do gb.apu_tick(&amp;b, 4)        // 4 frames
+	waves := 0
+	loudest: f32 = 0
+	for i in 1..&lt;b.sample_count {
+		if b.samples[i - 1] == 0 &amp;&amp; b.samples[i] &gt; 0 do waves += 1
+		loudest = max(loudest, b.samples[i])
+	}
+	testing.expectf(t, waves == 14 || waves == 15, "220 Hz is 14 or 15 waves in 4 frames, got %v", waves)
+	testing.expect_value(t, loudest, f32(7) / 60)
+}</code></pre>
+<p>All 183 tests should pass.</p>
+
+<h2>Try it</h2>
+<p>The new demo plays four rising notes on channel 3 alone, twice: first with a soft triangle wave, then with a buzzy sawtooth. The notes are the same, and only the 16 bytes change. After that, all three channels play <em>Ode to Joy</em>. From the <code>code</code> folder:</p>
+<pre><code>odin run . -- ../assets/tune-trio.gb</code></pre>
+<p>Laptop speakers are weak on low notes, so try headphones. Then play Pokémon Red or Super Mario Land: both use channel 3 almost all the time.</p>
+<table>
+<tr><th>If you hear</th><th>Look at</th></tr>
+<tr><td>no bass at all</td><td>the <code>0xFF1A</code> and <code>0xFF1E</code> cases, then the mix</td></tr>
+<tr><td>the right notes, but rough and buzzy</td><td>the two halves of the byte are swapped</td></tr>
+<tr><td>the bass an octave too low</td><td><code>* 4</code> in <code>wave_tick</code>. It should be <code>* 2</code></td></tr>
+</table>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://gbdev.io/pandocs/Audio_Registers.html#ff30ff3f--wave-pattern-ram">Pan Docs: Wave pattern RAM</a>. It also lists the strange cases we skipped.</p>
+
+<div class="callout ask"><strong>Stuck or curious?</strong> Ask me anything, or say "check it" after any step. Next time: the noise channel, the last of the four.</div>
+
+<nav class="course"><a href="0037-channel-1.html">← Lesson 37: channel 1</a><a href="../reference/glossary.html">Glossary</a><span>Lesson 39: noise →</span></nav>
+<script>
+window.QUIZZES={wave:[
+ {q:"The channel is on step 5. Which part of wave RAM does it play?",options:["The upper half of byte 2","The lower half of byte 2","The upper half of byte 5","The lower half of byte 5"],answer:1,why:"5 / 2 is 2, with a remainder of 1. An odd step is the lower half."},
+ {q:"The level is 13 and the volume setting is 2. What do you get?",options:["13","6","3","26"],answer:1,why:"Setting 2 is half: 13 >> 1 is 6. The half that's left over is lost."},
+ {q:"A game writes <code>0xF0</code> to NR31. How many length ticks does the note get?",options:["240","48","16","4"],answer:2,why:"256 - 240 is 16. All 8 bits count here, unlike on the pulse channels."},
+ {q:"Why does wave RAM need only 16 bytes for 32 levels?",options:["Half of them are always 0","The wave is played twice","Each level fits in 4 bits, so a byte holds two","The chip fills in the rest"],answer:2,why:"0 to 15 is exactly what 4 bits can hold."},
+ {q:"From Lesson 37: <code>next</code> is an <code>int</code> holding <code>0x640</code>. What is <code>u8(next) &gt;&gt; 8</code>?",options:["6","<code>0x40</code>","<code>0x64</code>","0"],answer:3,why:"The conversion keeps only 0x40, and shifting that by 8 leaves nothing. Shift first: u8(next >> 8) is 6."}
+]};
+</script>
+</main></body></html>
