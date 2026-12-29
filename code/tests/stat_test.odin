@@ -72,17 +72,17 @@ draw_line_test :: proc(t: ^testing.T) {
 line_by_line_test :: proc(t: ^testing.T) {
 	b: gb.Bus
 	column_scene(&b)
-	gb.ppu_tick(&b, 456 * 50)                       // the screen is now at line 50
+	run_ppu(&b, 456 * 50 + 100)                      // the screen is now at line 50
 	b.io[SCX] = 8                                   // scroll the column out of view
-	gb.ppu_tick(&b, 456 * 93)                       // on to line 143, the last one
+	run_ppu(&b, 456 * 93)                       // on to line 143, the last one
 	testing.expect_value(t, b.screen[1][0], 3)
 	testing.expect_value(t, b.screen[50][0], 3)     // drawn before the scroll changed
 	testing.expect_value(t, b.screen[51][0], 0)     // drawn after
 	testing.expect_value(t, b.screen[143][0], 0)
 	b.io[SCX] = 0
-	gb.ppu_tick(&b, 456 * 10)                       // lines 144 to 153: nothing to draw
+	run_ppu(&b, 456 * 10)                       // lines 144 to 153: nothing to draw
 	testing.expect_value(t, b.screen[143][0], 0)
-	gb.ppu_tick(&b, 456)
+	run_ppu(&b, 456)
 	testing.expect_value(t, b.io[LY], 0)
 	testing.expect_value(t, b.screen[0][0], 3)      // line 0, at the start of the next frame
 }
@@ -99,7 +99,7 @@ split_screen_test :: proc(t: ^testing.T) {
 	copy(prog[0x48:], stat[:])
 	b := gb.Bus{rom = prog[:], ie = 0x03}                   // VBlank and STAT
 	column_scene(&b)
-	b.io[LYC] = 15
+	b.io[LYC] = 16
 	b.io[STAT] = 0x40
 	cpu := gb.Cpu{bus = &b}
 	cpu.r.sp = 0xFFFE
@@ -108,4 +108,22 @@ split_screen_test :: proc(t: ^testing.T) {
 	testing.expect_value(t, b.screen[15][0], 3)
 	testing.expect_value(t, b.screen[16][0], 0)             // everything below it does
 	testing.expect_value(t, b.screen[143][0], 0)
+}
+
+run_ppu :: proc(b: ^gb.Bus, cycles: int) {                      // in small steps, like the CPU does
+	for _ in 0..<cycles / 4 do gb.ppu_tick(b, 4)
+}
+
+@(test)
+late_scroll_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	column_scene(&b)
+	run_ppu(&b, 456 * 20 + 60)                              // line 20 has started, but isn't drawn yet
+	b.io[SCX] = 8
+	run_ppu(&b, 40)                                         // now it is
+	b.io[SCX] = 0                                           // too late for line 20
+	run_ppu(&b, 456)
+	testing.expect_value(t, b.screen[19][0], 3)
+	testing.expect_value(t, b.screen[20][0], 0)
+	testing.expect_value(t, b.screen[21][0], 3)
 }

@@ -88,12 +88,13 @@ ppu_tick :: proc(b: ^Bus, cycles: int){
         b.ly_cycles = 0 
         return
     }
+    old_ly_cycles := b.ly_cycles
     b.ly_cycles += cycles
+    if old_ly_cycles < 80 && b.ly_cycles >= 80 && b.io[LY] < 144 { draw_line(b, b.io[LY]) }
     for b.ly_cycles >= 456{
         b.ly_cycles -= 456
         b.io[LY] +=1
         if b.io[LY] == 154 { b.io[LY] = 0 }
-        if b.io[LY] < 144 { draw_line(b, b.io[LY]) }
         if b.io[LY] == b.io[LYC] {
             b.io[STAT] |= 0x04
             if b.io[STAT] & 0x40 != 0 {b.io[0x0F] |= 0x02}
