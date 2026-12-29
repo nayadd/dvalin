@@ -26,6 +26,9 @@ main :: proc() {
         cpu := Cpu{bus = &b}
         cpu.r.pc = 0x0100
         cpu.r.sp = 0xFFFE
+        b.io[NR50] = 0x77
+        b.io[NR51] = 0xF3
+        b.io[NR52] = 0x80
 
         save := save_path(path)
         defer delete(save)
@@ -44,7 +47,7 @@ main :: proc() {
         
         rl.SetAudioStreamBufferSizeDefault(AUDIO_BUFFER)
         
-        stream := rl.LoadAudioStream(48000, 32, 1)
+        stream := rl.LoadAudioStream(48000, 32, 2)
         defer rl.UnloadAudioStream(stream)
         
         rl.PlayAudioStream(stream)

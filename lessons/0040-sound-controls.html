@@ -1,0 +1,228 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Lesson 40 · The sound controls</title>
+<link rel="stylesheet" href="../assets/style.css"><script src="../assets/quiz.js"></script></head><body><main>
+<div class="kicker">Lesson 40 · Milestone: sound</div>
+<h1>Left, right, and off</h1>
+<p class="lede">Three registers sit above the four channels: a power switch, a volume for each ear, and a switchboard that sends each channel left, right, or both. Today your sound becomes stereo, and the sound milestone is done. About 45 minutes, in two halves.</p>
+
+<h2>The registers</h2>
+<h3>NR52, <code>FF26</code>: power and status</h3>
+<table>
+<tr><th>Bit</th><th>What it is</th></tr>
+<tr><td>7</td><td>the power switch: 1 is on. Games can read and write it</td></tr>
+<tr><td>6 to 4</td><td>not used, and always read as 1</td></tr>
+<tr><td>3 to 0</td><td>is channel 4, 3, 2, 1 playing? Games can only <strong>read</strong> these</td></tr>
+</table>
+<p>Turning the power off stops all four channels, and sets every sound register from <code>FF10</code> to <code>FF25</code> to 0. Wave RAM keeps its contents.</p>
+
+<h3>NR51, <code>FF25</code>: who goes where</h3>
+<p>One bit for each channel and side. Each group of four has channel 1 at its lowest bit:</p>
+<pre><code>bit        7    6    5    4       3    2    1    0
+channel    4    3    2    1       4    3    2    1
+side       ------ left ------     ------ right -----</code></pre>
+<p>Super Mario Land uses <code>0x7F</code> for some of its music. That's <code>0111 1111</code>: everything on both sides, but no channel 4 on the left. Its drums come from the right.</p>
+
+<h3>NR50, <code>FF24</code>: the volume of each side</h3>
+<p>Bits 6–4 are the left volume, and bits 2–0 the right. Each goes from 0 to 7, and means <strong>one more than it says</strong>: 7 is 8 eighths, and 0 is 1 eighth. So this register can't mute anything. Bits 7 and 3 are for sound made by the cartridge, which almost no game used, so ignore them.</p>
+<p class="sidenote">From Pan Docs: <a href="https://gbdev.io/pandocs/Audio_Registers.html#ff26--audena-audio-master-control">Global control registers</a>. On the real chip, writes to the other sound registers are ignored while the power is off. We leave that out.</p>
+
+<h2>Mixing by hand</h2>
+<p>Take channel levels of 15, 0, 8 and 4, with NR51 = <code>0x35</code> and NR50 = <code>0x73</code>:</p>
+<pre><code>NR51 = 0x35     left  0011: channels 1 and 2      15 + 0 = 15
+                right 0101: channels 1 and 3      15 + 8 = 23
+
+NR50 = 0x73     left  7: times 8                  15 * 8 = 120
+                right 3: times 4                  23 * 4 =  92</code></pre>
+<p>The largest possible result is four channels at 15, times 8: 480. You want a number from 0 to 1, so divide by 480.</p>
+
+<h2>An array as a value</h2>
+<p>A stereo sample is two numbers, left and right. In Odin that can be a small array, <code>[2]f32</code>, and arrays are values: a proc can return one, you can assign one, and an array can hold others.</p>
+<pre><code>point :: proc() -&gt; [2]f32 {
+    return {0.5, 0.25}
+}
+
+path: [100][2]f32
+path[3] = point()          // path[3][0] is 0.5, path[3][1] is 0.25</code></pre>
+<p>In memory, those pairs sit one after the other: left, right, left, right. That's the order raylib wants for stereo.</p>
+
+<h2>Check yourself</h2>
+<div data-quiz="controls"></div>
+
+<h2>Your task: first half</h2>
+<div class="task">
+<h3>The power switch and the mixer</h3>
+<ol>
+<li>Add the constants <code>NR50</code> to <code>NR52</code> (<code>0x24</code> to <code>0x26</code>).</li>
+<li><code>sound_status :: proc(b: ^Bus) -&gt; u8</code>. Build the value a game reads from NR52: the stored bit 7, the three unused bits, and one bit for each channel that's on. Call it from a new <code>0xFF26</code> case in <code>bus_read</code>, above the general one. Run <code>status_test</code>.</li>
+<li><code>sound_power :: proc(b: ^Bus, v: u8)</code>. Store only bit 7 of <code>v</code> in NR52. If that bit is 0, set the registers from <code>NR10</code> to <code>NR51</code> to 0, and turn the four channels off. Call it from a new <code>0xFF26</code> case in <code>bus_write</code>. Run <code>power_test</code>.</li>
+<li><code>mix :: proc(levels: [4]u8, volume: u8, panning: u8) -&gt; [2]f32</code>. <code>volume</code> is NR50 and <code>panning</code> is NR51. Do what the example above does by hand, and return left and right. Run <code>mix_test</code>.</li>
+<li>Save the tests below as <code>code/tests/controls_test.odin</code>.</li>
+</ol>
+<p class="sidenote">Hint for step 4: you can loop with <code>for level, i in levels</code>. Channel <code>i</code> is bit <code>i</code> for the right side, and bit <code>i + 4</code> for the left. Shift the bit you want down to position 0, then mask it with 1. Odin only shifts by unsigned numbers, and <code>i</code> is an <code>int</code>, so write <code>uint(i)</code>.</p>
+<p class="sidenote">Hint for step 4: add up the levels in an <code>int</code>. Even 23 * 8 is close to the limit of a <code>u8</code>, and 480 is far over it. Turn it into an <code>f32</code> before you divide, or the result is always 0 or 1.</p>
+</div>
+<pre><code>package tests
+import "core:testing"
+import gb ".."
+
+@(test)
+status_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	testing.expect_value(t, gb.bus_read(&amp;b, 0xFF26), 0x70)  // off, and bits 4 to 6 always read as 1
+	gb.bus_write(&amp;b, 0xFF26, 0x8F)                          // on. The low bits can't be written
+	testing.expect_value(t, gb.bus_read(&amp;b, 0xFF26), 0xF0)
+	b.ch1.on = true
+	testing.expect_value(t, gb.bus_read(&amp;b, 0xFF26), 0xF1)
+	b.ch3.on = true
+	testing.expect_value(t, gb.bus_read(&amp;b, 0xFF26), 0xF5)
+	b.ch1.on = false
+	b.ch2.on = true
+	b.ch4.on = true
+	testing.expect_value(t, gb.bus_read(&amp;b, 0xFF26), 0xFE)
+}
+
+@(test)
+power_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	for i in 0x10..=0x3F do b.io[i] = 0xAA                  // every sound register, and wave RAM
+	b.io[0x0F] = 0xAA
+	b.io[0x40] = 0xAA
+	b.ch1.on = true
+	b.ch2.on = true
+	b.ch3.on = true
+	b.ch4.on = true
+	gb.bus_write(&amp;b, 0xFF26, 0x80)                          // on: nothing is cleared
+	testing.expect_value(t, b.io[0x10], 0xAA)
+	testing.expect_value(t, b.ch1.on, true)
+	gb.bus_write(&amp;b, 0xFF26, 0x00)                          // off: all four stop...
+	testing.expect_value(t, gb.bus_read(&amp;b, 0xFF26), 0x70)
+	for i in 0x10..=0x25 do testing.expectf(t, b.io[i] == 0, "FF%2X should be 0, got %v", i, b.io[i])
+	for i in 0x30..=0x3F do testing.expectf(t, b.io[i] == 0xAA, "FF%2X is wave RAM and should stay", i)
+	testing.expect_value(t, b.io[0x0F], 0xAA)               // ...and the neighbours are left alone
+	testing.expect_value(t, b.io[0x40], 0xAA)
+}
+
+@(test)
+mix_test :: proc(t: ^testing.T) {
+	all := [4]u8{15, 15, 15, 15}
+	testing.expect_value(t, gb.mix(all, 0x77, 0xFF), [2]f32{1, 1})             // everything, at full volume
+	testing.expect_value(t, gb.mix(all, 0x77, 0x00), [2]f32{0, 0})             // no channel goes anywhere
+	testing.expect_value(t, gb.mix(all, 0x77, 0xF0), [2]f32{1, 0})             // left only
+	testing.expect_value(t, gb.mix(all, 0x77, 0x0F), [2]f32{0, 1})             // right only
+	testing.expect_value(t, gb.mix(all, 0x73, 0xFF), [2]f32{1, 0.5})           // left 8 of 8, right 4 of 8
+	testing.expect_value(t, gb.mix(all, 0x88, 0xFF), [2]f32{0.125, 0.125})     // volume 0 is 1 of 8. Bits 7 and 3 don't count
+
+	levels := [4]u8{15, 0, 0, 0}
+	testing.expect_value(t, gb.mix(levels, 0x77, 0x10), [2]f32{0.25, 0})       // channel 1 is bit 4 and bit 0
+	testing.expect_value(t, gb.mix(levels, 0x77, 0x01), [2]f32{0, 0.25})
+	testing.expect_value(t, gb.mix(levels, 0x77, 0xEE), [2]f32{0, 0})
+	levels = [4]u8{0, 0, 0, 15}
+	testing.expect_value(t, gb.mix(levels, 0x77, 0x80), [2]f32{0.25, 0})       // channel 4 is bit 7 and bit 3
+	testing.expect_value(t, gb.mix(levels, 0x77, 0x08), [2]f32{0, 0.25})
+}</code></pre>
+<p>All 195 tests should pass. Nothing sounds different yet, because <code>apu_tick</code> doesn't use the mixer.</p>
+
+<h2>Your task: second half</h2>
+<div class="task">
+<h3>Stereo</h3>
+<ol>
+<li>In <code>Bus</code>, change <code>samples</code> to <code>[4096][2]f32</code>. <code>sample_count</code> now counts pairs.</li>
+<li>In <code>apu_tick</code>, collect the four levels in a <code>[4]u8</code> in place of adding them up, and store the result of <code>mix</code> as the sample.</li>
+<li>In <code>main</code>, change the last number in <code>LoadAudioStream(48000, 32, 1)</code> to 2. That's the number of sides. <code>play_samples</code> needs no change, because raylib counts pairs too.</li>
+<li>In <code>main</code>, set the values these registers have when a game starts: NR50 is <code>0x77</code>, NR51 is <code>0xF3</code>, and NR52 is <code>0x80</code>. Write them to <code>b.io</code>, next to the line that sets <code>sp</code>.</li>
+<li>Update four older test files with the command below, <strong>once</strong>.</li>
+<li>Save the new tests as <code>code/tests/stereo_test.odin</code>.</li>
+</ol>
+</div>
+<h3>Updating the older tests</h3>
+<p>Some earlier tests expect one number for each sample, and don't turn the sound up first. This command, run from the <code>code</code> folder, does two things in those four files. It adds <code>sound_on(&amp;b)</code> after each <code>b: gb.Bus</code>, and it makes them read the left side, <code>[0]</code>, of each sample:</p>
+<pre><code>perl -pi -e 's/^(\s+)b: gb\.Bus\s*$/$1b: gb.Bus\n$1sound_on(&amp;b)\n/; s/b\.samples\[(i - 1|i|0)\](?!\[)/b.samples[$1][0]/g; s/max\(loudest, s\)/max(loudest, s[0])/; s/if s &gt; 0/if s[0] &gt; 0/' tests/samples_test.odin tests/channel1_test.odin tests/wave_test.odin tests/channel4_test.odin</code></pre>
+<p class="sidenote">Those files are committed, so <code>git diff tests</code> shows what it changed. <code>sound_on</code> is in the new test file, so the tests only compile once you've saved that too.</p>
+<pre><code>package tests
+import "core:testing"
+import gb ".."
+
+sound_on :: proc(b: ^gb.Bus) {                              // full volume, every channel on both sides
+	gb.bus_write(b, 0xFF26, 0x80)
+	gb.bus_write(b, 0xFF24, 0x77)
+	gb.bus_write(b, 0xFF25, 0xFF)
+}
+
+loudest_sides :: proc(b: ^gb.Bus) -&gt; [2]f32 {               // one frame, then the loudest on each side
+	b.sample_count = 0
+	for _ in 0..&lt;70224 / 4 do gb.apu_tick(b, 4)
+	loudest: [2]f32
+	for s in b.samples[:b.sample_count] {
+		loudest[0] = max(loudest[0], s[0])
+		loudest[1] = max(loudest[1], s[1])
+	}
+	return loudest
+}
+
+@(test)
+stereo_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	sound_on(&amp;b)
+	start_note(&amp;b, 1750)                                    // channel 2, at 15
+	testing.expect_value(t, loudest_sides(&amp;b), [2]f32{0.25, 0.25})
+	gb.bus_write(&amp;b, 0xFF25, 0x20)                          // channel 2 on the left only
+	testing.expect_value(t, loudest_sides(&amp;b), [2]f32{0.25, 0})
+	gb.bus_write(&amp;b, 0xFF25, 0x02)                          // on the right only
+	testing.expect_value(t, loudest_sides(&amp;b), [2]f32{0, 0.25})
+	gb.bus_write(&amp;b, 0xFF25, 0xDD)                          // every channel but 2
+	testing.expect_value(t, loudest_sides(&amp;b), [2]f32{0, 0})
+	gb.bus_write(&amp;b, 0xFF25, 0xFF)
+	gb.bus_write(&amp;b, 0xFF24, 0x37)                          // left at half
+	testing.expect_value(t, loudest_sides(&amp;b), [2]f32{0.125, 0.25})
+	gb.bus_write(&amp;b, 0xFF26, 0x00)                          // power off
+	testing.expect_value(t, loudest_sides(&amp;b), [2]f32{0, 0})
+}
+
+@(test)
+all_channels_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	sound_on(&amp;b)
+	for i in 0..&lt;16 do gb.bus_write(&amp;b, u16(0xFF30 + i), 0xFF)  // a flat wave: always 15
+	gb.bus_write(&amp;b, 0xFF1A, 0x80)
+	gb.bus_write(&amp;b, 0xFF1C, 0x20)
+	gb.bus_write(&amp;b, 0xFF1E, 0x87)
+	gb.bus_write(&amp;b, 0xFF25, 0x40)                          // channel 3 on the left
+	testing.expect_value(t, loudest_sides(&amp;b), [2]f32{0.25, 0})
+	gb.bus_write(&amp;b, 0xFF21, 0xF0)
+	gb.bus_write(&amp;b, 0xFF23, 0x80)
+	gb.bus_write(&amp;b, 0xFF25, 0x08)                          // channel 4 on the right
+	testing.expect_value(t, loudest_sides(&amp;b), [2]f32{0, 0.25})
+	gb.bus_write(&amp;b, 0xFF12, 0xF0)
+	gb.bus_write(&amp;b, 0xFF14, 0x87)
+	gb.bus_write(&amp;b, 0xFF25, 0x10)                          // channel 1 on the left
+	testing.expect_value(t, loudest_sides(&amp;b), [2]f32{0.25, 0})
+}</code></pre>
+<p>All 197 tests should pass.</p>
+
+<h2>Try it</h2>
+<p><strong>Use headphones</strong> for this one. The new demo plays a note on the left, on the right, then on both sides. Next come five notes that get quieter, and a drum that jumps from side to side. Then the band plays, with the melody on your left, the second voice on your right, and the bass and drums in the middle. At the end it switches the power off. From the <code>code</code> folder:</p>
+<pre><code>odin run . -- ../assets/tune-stereo.gb</code></pre>
+<p>Then play Super Mario Land, which uses stereo in its music.</p>
+<table>
+<tr><th>If you hear</th><th>Look at</th></tr>
+<tr><td>nothing in any game</td><td>the levels in <code>apu_tick</code>, then the order of the arguments to <code>mix</code></td></tr>
+<tr><td>the first note on the right</td><td>left and right are swapped in <code>mix</code></td></tr>
+<tr><td>everything twice as fast and high, or crackling</td><td>the 2 in <code>LoadAudioStream</code></td></tr>
+<tr><td>the last quiet note is missing</td><td>the "one more than it says" in the volume</td></tr>
+</table>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://gbdev.io/pandocs/Audio_Registers.html#ff25--audterm-sound-panning">Pan Docs: Sound panning</a>, and the two registers around it.</p>
+
+<div class="callout ask"><strong>Stuck or curious?</strong> Ask me anything, or say "check it" after any step. Next time, back to the screen: tall sprites, which many games need for their characters.</div>
+
+<nav class="course"><a href="0039-noise.html">← Lesson 39: noise</a><a href="../reference/glossary.html">Glossary</a><span>Lesson 41: tall sprites →</span></nav>
+<script>
+window.QUIZZES={controls:[
+ {q:"NR51 is <code>0x21</code>. Where do you hear the channels?",options:["Channel 2 on the left, channel 1 on the right","Channel 1 on the left, channel 2 on the right","Channels 1 and 2 on both sides","Channel 3 on the left, channel 1 on the right"],answer:0,why:"The left half is 0010, so channel 2. The right half is 0001, so channel 1."},
+ {q:"NR50 is <code>0x07</code>. What do you hear on the left?",options:["Nothing","One eighth of the full volume","Seven eighths of the full volume","The full volume"],answer:1,why:"0 means 1 of 8. NR50 can make a side quiet, but never silent."},
+ {q:"The power is on, and only channels 2 and 4 are playing. What does a game read from NR52?",options:["<code>0x8A</code>","<code>0xF5</code>","<code>0xFA</code>","<code>0x7A</code>"],answer:2,why:"0x80 for the power, 0x70 for the unused bits, and 1010 for channels 4 and 2."},
+ {q:"<code>samples</code> is <code>[4096][2]f32</code>. What is <code>samples[10][1]</code>?",options:["The left side of sample 10","The right side of sample 10","The left side of sample 1","The right side of sample 1"],answer:1,why:"The first index picks the pair, and the second picks the side: 0 is left, 1 is right."},
+ {q:"From Lesson 39: which check is true when bit 3 of <code>v</code> is set?",options:["<code>v &amp; 0x08 == 1</code>","<code>v &amp; 0x03 != 0</code>","<code>v &amp; 0x04 != 0</code>","<code>v &amp; 0x08 != 0</code>"],answer:3,why:"Bit 3 is worth 8, and the mask leaves it in place: the result is 8, not 1."}
+]};
+</script>
+</main></body></html>

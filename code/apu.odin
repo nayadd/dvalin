@@ -24,6 +24,10 @@ NR42 :: 0x21
 NR43 :: 0x22
 NR44 :: 0x23
 
+NR50 :: 0x24
+NR51 :: 0x25
+NR52 :: 0x26
+
 WAVE :: 0x30
 
 Pulse :: struct { 
@@ -83,16 +87,18 @@ apu_tick :: proc(b: ^Bus, cycles: int){
     wave_tick(&b.ch3, period, cycles)
 
     noise_tick(&b.ch4, b.io[NR43], cycles)
-    
+
     b.sample_cycles += cycles * 800
     for b.sample_cycles >= 70224{
         b.sample_cycles -= 70224
         if b.sample_count < len(b.samples){
-            level := pulse_level(b.ch1, b.io[NR11] >> 6)
-            level += pulse_level(b.ch2, b.io[NR21] >> 6)
-            level += wave_level(b.ch3, b.io[WAVE:WAVE + 16], (b.io[NR32] >> 5)&0x3)
-            level += noise_level(b.ch4)
-            b.samples[b.sample_count] = f32(level) / 60
+            levels := [4]u8{
+            pulse_level(b.ch1, b.io[NR11] >> 6),
+            pulse_level(b.ch2, b.io[NR21] >> 6),
+            wave_level(b.ch3, b.io[WAVE:WAVE + 16], (b.io[NR32] >> 5)&0x3),
+            noise_level(b.ch4)
+            }
+            b.samples[b.sample_count]  = mix(levels, b.io[NR50], b.io[NR51])
             b.sample_count += 1
         }
         
@@ -251,3 +257,50 @@ noise_level :: proc(p: Pulse) -> u8{
 
     return 0
 } 
+
+sound_status :: proc(b: ^Bus) -> u8{
+    status :u8 = b.io[NR52] & 0x80 
+    status |= 0x70
+
+    if b.ch1.on do status |= 0x01
+    if b.ch2.on do status |= 0x02
+    if b.ch3.on do status |= 0x04
+    if b.ch4.on do status |= 0x08
+
+    return status
+} 
+
+sound_power :: proc(b: ^Bus, v: u8) {
+   power := v & 0x80 
+   b.io[NR52] = power
+
+   if power !=0 do return
+
+   for r in NR10 ..=NR51 {
+        b.io[r] = 0
+   }
+
+   b.ch1.on = false
+   b.ch2.on = false
+   b.ch3.on = false
+   b.ch4.on = false
+
+}
+
+mix :: proc(levels: [4]u8, volume: u8, panning: u8) -> [2]f32 {
+    left :int =0 
+    right :int =0 
+    for level, i in levels {
+        if panning >> uint(i) & 1 != 0 do right += int(level)
+        if panning >> uint(i+4) & 1 != 0 do left += int(level)
+    }
+
+    right_modifier := int(volume & 0x7) +1
+    left_modifier := int(volume >> 4 & 0x7) + 1
+
+    right_vol:= f32(right * right_modifier)
+    left_vol:= f32(left * left_modifier)
+
+    return {left_vol/480, right_vol/480}
+}
+

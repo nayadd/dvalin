@@ -33,6 +33,7 @@ wave_level_test :: proc(t: ^testing.T) {
 @(test)
 wave_trigger_test :: proc(t: ^testing.T) {
 	b: gb.Bus
+	sound_on(&b)
 	gb.bus_write(&b, 0xFF1E, 0x87)                          // NR30 bit 7 is 0: it can't turn on
 	testing.expect_value(t, b.ch3.on, false)
 	gb.bus_write(&b, 0xFF1A, 0x80)
@@ -54,6 +55,7 @@ wave_trigger_test :: proc(t: ^testing.T) {
 @(test)
 wave_length_test :: proc(t: ^testing.T) {
 	b: gb.Bus
+	sound_on(&b)
 	gb.bus_write(&b, 0xFF1A, 0x80)
 	gb.bus_write(&b, 0xFF1B, 0x9C)                          // 256 - 156 = 100: all 8 bits count
 	testing.expect_value(t, b.ch3.length, 100)
@@ -67,6 +69,7 @@ wave_length_test :: proc(t: ^testing.T) {
 @(test)
 wave_sound_test :: proc(t: ^testing.T) {
 	b: gb.Bus
+	sound_on(&b)
 	for i in 0..<8 do gb.bus_write(&b, u16(0xFF30 + i), 0xFF)   // half of the wave high...
 	for i in 8..<16 do gb.bus_write(&b, u16(0xFF30 + i), 0x00)  // ...and half low
 	gb.bus_write(&b, 0xFF1A, 0x80)
@@ -77,8 +80,8 @@ wave_sound_test :: proc(t: ^testing.T) {
 	waves := 0
 	loudest: f32 = 0
 	for i in 1..<b.sample_count {
-		if b.samples[i - 1] == 0 && b.samples[i] > 0 do waves += 1
-		loudest = max(loudest, b.samples[i])
+		if b.samples[i - 1][0] == 0 && b.samples[i][0] > 0 do waves += 1
+		loudest = max(loudest, b.samples[i][0])
 	}
 	testing.expectf(t, waves == 14 || waves == 15, "220 Hz is 14 or 15 waves in 4 frames, got %v", waves)
 	testing.expect_value(t, loudest, f32(7) / 60)

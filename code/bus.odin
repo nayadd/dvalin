@@ -28,7 +28,7 @@ Bus :: struct{
     ch3:           Pulse,
     ch4:           Pulse,
     sample_cycles: int, 
-    samples:       [4096]f32,
+    samples:       [4096][2]f32,
     sample_count:  int,
     seq_cycles:    int,
     seq_step:      int,
@@ -52,6 +52,7 @@ bus_read :: proc(b: ^Bus, addr: u16) -> u8 {
         case 0xE000..=0xFDFF: return b.wram[addr - 0xE000]
         case 0xFF00         : return joypad_read(b)        
         case 0xFE00..=0xFE9F: return b.oam[addr - 0xFE00]
+        case 0xFF26:          return sound_status(b)
         case 0xFF00..=0xFF7F: return b.io[addr - 0xFF00]
         case 0xFF80..=0xFFFE: return b.hram[addr - 0xFF80]
         case 0xFFFF: return b.ie
@@ -109,7 +110,7 @@ bus_write :: proc(b: ^Bus, addr: u16, v:u8) {
                                                 pulse_trigger(&b.ch4, b.io[NR42])
                                                 b.ch4.lfsr = 0                       
                                                 }
-
+        case 0xFF26:          sound_power(b, v)                                        
         case 0xFF41:          b.io[STAT] = (v & 0x78) | (b.io[STAT] & 0x07)
         case 0xFF44:
         case 0xFF46:          b.io[addr - 0xFF00] = v
