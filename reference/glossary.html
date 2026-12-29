@@ -65,6 +65,7 @@
 <tr><td>Length (sound)</td><td>A timer that turns a channel off. It counts down 256 times per second, if the game enables it.</td></tr>
 <tr><td>Sweep</td><td>Channel 1's automatic slide: the period moves up or down by a part of itself, up to 128 times per second.</td></tr>
 <tr><td>Wave RAM</td><td>16 bytes at <code>FF30–FF3F</code> with the shape channel 3 plays: 32 levels, two per byte, upper half first.</td></tr>
+<tr><td>LFSR</td><td>The number channel 4 makes noise from. Each step shifts it right and feeds a new bit in at the top: 1 if bits 0 and 1 are the same.</td></tr>
 <tr><td>Sample</td><td>One number saying where the speaker should be. Dvalin makes 48,000 each second, 800 per frame.</td></tr>
 <tr><td>Rotate</td><td>Move every bit one place left or right. The bit that falls off goes into C and, in RLCA and RRCA, wraps to the other end. In RLA and RRA, the old C fills the empty end.</td></tr>
 <tr><td>RST</td><td>"Restart": a one-byte CALL to one of eight fixed addresses, <code>00</code> to <code>38</code>.</td></tr>

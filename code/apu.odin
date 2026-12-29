@@ -19,6 +19,11 @@ NR32 :: 0x1C
 NR33 :: 0x1D
 NR34 :: 0x1E
 
+NR41 :: 0x20
+NR42 :: 0x21
+NR43 :: 0x22
+NR44 :: 0x23
+
 WAVE :: 0x30
 
 Pulse :: struct { 
@@ -27,7 +32,8 @@ Pulse :: struct {
    volume:    u8,
    env_timer: int,
    on:        bool,
-   length:    int
+   length:    int,
+   lfsr:      u16
 }
 
 pulse_tick :: proc(p: ^Pulse, period: int, cycles: int) {
@@ -56,11 +62,13 @@ apu_tick :: proc(b: ^Bus, cycles: int){
         if b.seq_step == 0 {
             pulse_envelope(&b.ch1, b.io[NR12]) 
             pulse_envelope(&b.ch2, b.io[NR22])
+            pulse_envelope(&b.ch4, b.io[NR42])
         }
         if b.seq_step %2 == 0 {
             pulse_length(&b.ch1, b.io[NR14] & 0x40 != 0)
             pulse_length(&b.ch2, b.io[NR24] & 0x40 != 0)
             pulse_length(&b.ch3, b.io[NR34] & 0x40 != 0)
+            pulse_length(&b.ch4, b.io[NR44] & 0x40 != 0)
         }
         if b.seq_step % 4 == 2 do sweep_tick(b)
     }
@@ -74,6 +82,8 @@ apu_tick :: proc(b: ^Bus, cycles: int){
     period = pulse_period(b.io[NR33], b.io[NR34])
     wave_tick(&b.ch3, period, cycles)
 
+    noise_tick(&b.ch4, b.io[NR43], cycles)
+    
     b.sample_cycles += cycles * 800
     for b.sample_cycles >= 70224{
         b.sample_cycles -= 70224
@@ -81,6 +91,7 @@ apu_tick :: proc(b: ^Bus, cycles: int){
             level := pulse_level(b.ch1, b.io[NR11] >> 6)
             level += pulse_level(b.ch2, b.io[NR21] >> 6)
             level += wave_level(b.ch3, b.io[WAVE:WAVE + 16], (b.io[NR32] >> 5)&0x3)
+            level += noise_level(b.ch4)
             b.samples[b.sample_count] = f32(level) / 60
             b.sample_count += 1
         }
@@ -198,3 +209,45 @@ wave_trigger :: proc(p: ^Pulse, dac: u8) {
     if p.length == 0 do p.length = 256
 }
 
+noise_period :: proc(v: u8) -> int {
+    divider := int(v & 0x7)
+    shift := v >> 4
+
+    base := divider == 0 ? 8 : divider * 16
+
+    return base << shift
+}
+
+noise_shift :: proc(bits: u16, short: bool) -> u16 {
+    first_bits := bits & 0x03
+
+    new_bit :u16 = (first_bits ==0 || first_bits==3) ? 0b1 :0b0
+
+    next := bits
+    next |= new_bit<<15
+
+    if short{
+        next = next&0xFF7F
+        next |= new_bit<<7
+    }
+
+    return next>>1
+}
+
+noise_tick :: proc(p: ^Pulse, v: u8, cycles: int){
+    cps := noise_period(v)
+    p.timer += cycles
+
+    for p.timer >= cps {
+        p.timer -= cps
+        p.lfsr = noise_shift(p.lfsr,v&0x8!=0)
+    }
+} 
+
+noise_level :: proc(p: Pulse) -> u8{
+    if p.on && p.lfsr & 0x1 !=0 {
+        return p.volume
+    }
+
+    return 0
+} 

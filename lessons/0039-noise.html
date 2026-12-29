@@ -1,0 +1,233 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Lesson 39 · The noise channel</title>
+<link rel="stylesheet" href="../assets/style.css"><script src="../assets/quiz.js"></script></head><body><main>
+<div class="kicker">Lesson 39 · Milestone: sound</div>
+<h1>Noise from one number</h1>
+<p class="lede">Drums, explosions and Pokémon's battle effects all come from channel 4, the last of the four. It has no wave. It plays bits that look random, and makes them from a single 16-bit number. About 45 minutes, in two halves.</p>
+
+<h2>A number that shuffles itself</h2>
+<p>The channel keeps a number, called the <strong>LFSR</strong> (linear-feedback shift register). At each step it does three things:</p>
+<ol>
+<li>Compare bit 0 and bit 1. The new bit is <strong>1 if they're the same</strong>, and 0 if they differ.</li>
+<li>Put the new bit in bit 15, at the top.</li>
+<li>Shift the whole number right by 1.</li>
+</ol>
+<p>Then bit 0 is what you hear: 1 plays at the current volume, 0 is silent. Here is one step, starting from 3:</p>
+<pre><code>start             0000 0000 0000 0011     bits 1 and 0 are the same: the new bit is 1
+new bit at 15     1000 0000 0000 0011
+shift right       0100 0000 0000 0001     bit 0 is 1: play</code></pre>
+<p>A trigger sets the number to 0. From there it takes 32767 steps before it repeats, so your ear hears no pattern.</p>
+
+<h3>Short mode</h3>
+<p>In short mode the new bit goes to <strong>bit 7 as well</strong>, replacing what was there. Now the bits repeat after only 127 steps. That's fast enough for your ear to hear a note in it, so it sounds metallic instead of like wind:</p>
+<figure><svg viewBox="0 0 596 136" role="img" aria-label="254 noise bits in each mode. In short mode the second half repeats the first" style="width:100%;height:auto;fill:currentColor"><text x="6" y="12" font-size="12">long: no pattern</text><rect x="8.3" y="18" width="2.4" height="34"/><rect x="10.6" y="18" width="2.4" height="34"/><rect x="15.2" y="18" width="2.4" height="34"/><rect x="17.5" y="18" width="2.4" height="34"/><rect x="24.4" y="18" width="2.4" height="34"/><rect x="31.3" y="18" width="2.4" height="34"/><rect x="33.6" y="18" width="2.4" height="34"/><rect x="35.9" y="18" width="2.4" height="34"/><rect x="42.8" y="18" width="2.4" height="34"/><rect x="49.7" y="18" width="2.4" height="34"/><rect x="54.3" y="18" width="2.4" height="34"/><rect x="61.2" y="18" width="2.4" height="34"/><rect x="65.8" y="18" width="2.4" height="34"/><rect x="68.1" y="18" width="2.4" height="34"/><rect x="72.7" y="18" width="2.4" height="34"/><rect x="79.6" y="18" width="2.4" height="34"/><rect x="91.1" y="18" width="2.4" height="34"/><rect x="100.3" y="18" width="2.4" height="34"/><rect x="109.5" y="18" width="2.4" height="34"/><rect x="116.4" y="18" width="2.4" height="34"/><rect x="118.7" y="18" width="2.4" height="34"/><rect x="121.0" y="18" width="2.4" height="34"/><rect x="127.9" y="18" width="2.4" height="34"/><rect x="130.2" y="18" width="2.4" height="34"/><rect x="137.1" y="18" width="2.4" height="34"/><rect x="139.4" y="18" width="2.4" height="34"/><rect x="146.3" y="18" width="2.4" height="34"/><rect x="150.9" y="18" width="2.4" height="34"/><rect x="153.2" y="18" width="2.4" height="34"/><rect x="157.8" y="18" width="2.4" height="34"/><rect x="162.4" y="18" width="2.4" height="34"/><rect x="167.0" y="18" width="2.4" height="34"/><rect x="171.6" y="18" width="2.4" height="34"/><rect x="176.2" y="18" width="2.4" height="34"/><rect x="185.4" y="18" width="2.4" height="34"/><rect x="213.0" y="18" width="2.4" height="34"/><rect x="215.3" y="18" width="2.4" height="34"/><rect x="222.2" y="18" width="2.4" height="34"/><rect x="224.5" y="18" width="2.4" height="34"/><rect x="226.8" y="18" width="2.4" height="34"/><rect x="229.1" y="18" width="2.4" height="34"/><rect x="231.4" y="18" width="2.4" height="34"/><rect x="233.7" y="18" width="2.4" height="34"/><rect x="236.0" y="18" width="2.4" height="34"/><rect x="238.3" y="18" width="2.4" height="34"/><rect x="240.6" y="18" width="2.4" height="34"/><rect x="242.9" y="18" width="2.4" height="34"/><rect x="247.5" y="18" width="2.4" height="34"/><rect x="252.1" y="18" width="2.4" height="34"/><rect x="256.7" y="18" width="2.4" height="34"/><rect x="259.0" y="18" width="2.4" height="34"/><rect x="261.3" y="18" width="2.4" height="34"/><rect x="263.6" y="18" width="2.4" height="34"/><rect x="265.9" y="18" width="2.4" height="34"/><rect x="268.2" y="18" width="2.4" height="34"/><rect x="270.5" y="18" width="2.4" height="34"/><rect x="272.8" y="18" width="2.4" height="34"/><rect x="275.1" y="18" width="2.4" height="34"/><rect x="291.2" y="18" width="2.4" height="34"/><rect x="293.5" y="18" width="2.4" height="34"/><rect x="295.8" y="18" width="2.4" height="34"/><rect x="298.1" y="18" width="2.4" height="34"/><rect x="300.4" y="18" width="2.4" height="34"/><rect x="302.7" y="18" width="2.4" height="34"/><rect x="305.0" y="18" width="2.4" height="34"/><rect x="307.3" y="18" width="2.4" height="34"/><rect x="311.9" y="18" width="2.4" height="34"/><rect x="314.2" y="18" width="2.4" height="34"/><rect x="316.5" y="18" width="2.4" height="34"/><rect x="318.8" y="18" width="2.4" height="34"/><rect x="321.1" y="18" width="2.4" height="34"/><rect x="325.7" y="18" width="2.4" height="34"/><rect x="328.0" y="18" width="2.4" height="34"/><rect x="330.3" y="18" width="2.4" height="34"/><rect x="332.6" y="18" width="2.4" height="34"/><rect x="334.9" y="18" width="2.4" height="34"/><rect x="337.2" y="18" width="2.4" height="34"/><rect x="339.5" y="18" width="2.4" height="34"/><rect x="346.4" y="18" width="2.4" height="34"/><rect x="348.7" y="18" width="2.4" height="34"/><rect x="351.0" y="18" width="2.4" height="34"/><rect x="353.3" y="18" width="2.4" height="34"/><rect x="360.2" y="18" width="2.4" height="34"/><rect x="362.5" y="18" width="2.4" height="34"/><rect x="364.8" y="18" width="2.4" height="34"/><rect x="367.1" y="18" width="2.4" height="34"/><rect x="369.4" y="18" width="2.4" height="34"/><rect x="371.7" y="18" width="2.4" height="34"/><rect x="376.3" y="18" width="2.4" height="34"/><rect x="380.9" y="18" width="2.4" height="34"/><rect x="383.2" y="18" width="2.4" height="34"/><rect x="385.5" y="18" width="2.4" height="34"/><rect x="390.1" y="18" width="2.4" height="34"/><rect x="394.7" y="18" width="2.4" height="34"/><rect x="397.0" y="18" width="2.4" height="34"/><rect x="399.3" y="18" width="2.4" height="34"/><rect x="401.6" y="18" width="2.4" height="34"/><rect x="403.9" y="18" width="2.4" height="34"/><rect x="415.4" y="18" width="2.4" height="34"/><rect x="417.7" y="18" width="2.4" height="34"/><rect x="429.2" y="18" width="2.4" height="34"/><rect x="431.5" y="18" width="2.4" height="34"/><rect x="433.8" y="18" width="2.4" height="34"/><rect x="436.1" y="18" width="2.4" height="34"/><rect x="440.7" y="18" width="2.4" height="34"/><rect x="443.0" y="18" width="2.4" height="34"/><rect x="445.3" y="18" width="2.4" height="34"/><rect x="449.9" y="18" width="2.4" height="34"/><rect x="454.5" y="18" width="2.4" height="34"/><rect x="456.8" y="18" width="2.4" height="34"/><rect x="459.1" y="18" width="2.4" height="34"/><rect x="463.7" y="18" width="2.4" height="34"/><rect x="466.0" y="18" width="2.4" height="34"/><rect x="468.3" y="18" width="2.4" height="34"/><rect x="475.2" y="18" width="2.4" height="34"/><rect x="477.5" y="18" width="2.4" height="34"/><rect x="489.0" y="18" width="2.4" height="34"/><rect x="491.3" y="18" width="2.4" height="34"/><rect x="498.2" y="18" width="2.4" height="34"/><rect x="500.5" y="18" width="2.4" height="34"/><rect x="505.1" y="18" width="2.4" height="34"/><rect x="509.7" y="18" width="2.4" height="34"/><rect x="514.3" y="18" width="2.4" height="34"/><rect x="516.6" y="18" width="2.4" height="34"/><rect x="518.9" y="18" width="2.4" height="34"/><rect x="523.5" y="18" width="2.4" height="34"/><rect x="528.1" y="18" width="2.4" height="34"/><rect x="532.7" y="18" width="2.4" height="34"/><rect x="548.8" y="18" width="2.4" height="34"/><rect x="551.1" y="18" width="2.4" height="34"/><rect x="569.5" y="18" width="2.4" height="34"/><rect x="571.8" y="18" width="2.4" height="34"/><rect x="574.1" y="18" width="2.4" height="34"/><rect x="576.4" y="18" width="2.4" height="34"/><rect x="578.7" y="18" width="2.4" height="34"/><rect x="583.3" y="18" width="2.4" height="34"/><rect x="587.9" y="18" width="2.4" height="34"/><text x="6" y="76" font-size="12">short: the right half repeats the left half</text><rect x="8.3" y="82" width="2.4" height="34"/><rect x="10.6" y="82" width="2.4" height="34"/><rect x="12.9" y="82" width="2.4" height="34"/><rect x="15.2" y="82" width="2.4" height="34"/><rect x="19.8" y="82" width="2.4" height="34"/><rect x="24.4" y="82" width="2.4" height="34"/><rect x="26.7" y="82" width="2.4" height="34"/><rect x="29.0" y="82" width="2.4" height="34"/><rect x="40.5" y="82" width="2.4" height="34"/><rect x="42.8" y="82" width="2.4" height="34"/><rect x="47.4" y="82" width="2.4" height="34"/><rect x="49.7" y="82" width="2.4" height="34"/><rect x="52.0" y="82" width="2.4" height="34"/><rect x="56.6" y="82" width="2.4" height="34"/><rect x="63.5" y="82" width="2.4" height="34"/><rect x="65.8" y="82" width="2.4" height="34"/><rect x="75.0" y="82" width="2.4" height="34"/><rect x="79.6" y="82" width="2.4" height="34"/><rect x="84.2" y="82" width="2.4" height="34"/><rect x="86.5" y="82" width="2.4" height="34"/><rect x="100.3" y="82" width="2.4" height="34"/><rect x="104.9" y="82" width="2.4" height="34"/><rect x="107.2" y="82" width="2.4" height="34"/><rect x="109.5" y="82" width="2.4" height="34"/><rect x="111.8" y="82" width="2.4" height="34"/><rect x="121.0" y="82" width="2.4" height="34"/><rect x="123.3" y="82" width="2.4" height="34"/><rect x="125.6" y="82" width="2.4" height="34"/><rect x="130.2" y="82" width="2.4" height="34"/><rect x="132.5" y="82" width="2.4" height="34"/><rect x="137.1" y="82" width="2.4" height="34"/><rect x="139.4" y="82" width="2.4" height="34"/><rect x="146.3" y="82" width="2.4" height="34"/><rect x="153.2" y="82" width="2.4" height="34"/><rect x="157.8" y="82" width="2.4" height="34"/><rect x="164.7" y="82" width="2.4" height="34"/><rect x="176.2" y="82" width="2.4" height="34"/><rect x="183.1" y="82" width="2.4" height="34"/><rect x="185.4" y="82" width="2.4" height="34"/><rect x="187.7" y="82" width="2.4" height="34"/><rect x="194.6" y="82" width="2.4" height="34"/><rect x="199.2" y="82" width="2.4" height="34"/><rect x="201.5" y="82" width="2.4" height="34"/><rect x="206.1" y="82" width="2.4" height="34"/><rect x="215.3" y="82" width="2.4" height="34"/><rect x="224.5" y="82" width="2.4" height="34"/><rect x="226.8" y="82" width="2.4" height="34"/><rect x="233.7" y="82" width="2.4" height="34"/><rect x="236.0" y="82" width="2.4" height="34"/><rect x="240.6" y="82" width="2.4" height="34"/><rect x="245.2" y="82" width="2.4" height="34"/><rect x="249.8" y="82" width="2.4" height="34"/><rect x="268.2" y="82" width="2.4" height="34"/><rect x="270.5" y="82" width="2.4" height="34"/><rect x="272.8" y="82" width="2.4" height="34"/><rect x="275.1" y="82" width="2.4" height="34"/><rect x="277.4" y="82" width="2.4" height="34"/><rect x="279.7" y="82" width="2.4" height="34"/><rect x="284.3" y="82" width="2.4" height="34"/><rect x="286.6" y="82" width="2.4" height="34"/><rect x="288.9" y="82" width="2.4" height="34"/><rect x="291.2" y="82" width="2.4" height="34"/><rect x="293.5" y="82" width="2.4" height="34"/><rect x="300.4" y="82" width="2.4" height="34"/><rect x="302.7" y="82" width="2.4" height="34"/><rect x="305.0" y="82" width="2.4" height="34"/><rect x="307.3" y="82" width="2.4" height="34"/><rect x="311.9" y="82" width="2.4" height="34"/><rect x="316.5" y="82" width="2.4" height="34"/><rect x="318.8" y="82" width="2.4" height="34"/><rect x="321.1" y="82" width="2.4" height="34"/><rect x="332.6" y="82" width="2.4" height="34"/><rect x="334.9" y="82" width="2.4" height="34"/><rect x="339.5" y="82" width="2.4" height="34"/><rect x="341.8" y="82" width="2.4" height="34"/><rect x="344.1" y="82" width="2.4" height="34"/><rect x="348.7" y="82" width="2.4" height="34"/><rect x="355.6" y="82" width="2.4" height="34"/><rect x="357.9" y="82" width="2.4" height="34"/><rect x="367.1" y="82" width="2.4" height="34"/><rect x="371.7" y="82" width="2.4" height="34"/><rect x="376.3" y="82" width="2.4" height="34"/><rect x="378.6" y="82" width="2.4" height="34"/><rect x="392.4" y="82" width="2.4" height="34"/><rect x="397.0" y="82" width="2.4" height="34"/><rect x="399.3" y="82" width="2.4" height="34"/><rect x="401.6" y="82" width="2.4" height="34"/><rect x="403.9" y="82" width="2.4" height="34"/><rect x="413.1" y="82" width="2.4" height="34"/><rect x="415.4" y="82" width="2.4" height="34"/><rect x="417.7" y="82" width="2.4" height="34"/><rect x="422.3" y="82" width="2.4" height="34"/><rect x="424.6" y="82" width="2.4" height="34"/><rect x="429.2" y="82" width="2.4" height="34"/><rect x="431.5" y="82" width="2.4" height="34"/><rect x="438.4" y="82" width="2.4" height="34"/><rect x="445.3" y="82" width="2.4" height="34"/><rect x="449.9" y="82" width="2.4" height="34"/><rect x="456.8" y="82" width="2.4" height="34"/><rect x="468.3" y="82" width="2.4" height="34"/><rect x="475.2" y="82" width="2.4" height="34"/><rect x="477.5" y="82" width="2.4" height="34"/><rect x="479.8" y="82" width="2.4" height="34"/><rect x="486.7" y="82" width="2.4" height="34"/><rect x="491.3" y="82" width="2.4" height="34"/><rect x="493.6" y="82" width="2.4" height="34"/><rect x="498.2" y="82" width="2.4" height="34"/><rect x="507.4" y="82" width="2.4" height="34"/><rect x="516.6" y="82" width="2.4" height="34"/><rect x="518.9" y="82" width="2.4" height="34"/><rect x="525.8" y="82" width="2.4" height="34"/><rect x="528.1" y="82" width="2.4" height="34"/><rect x="532.7" y="82" width="2.4" height="34"/><rect x="537.3" y="82" width="2.4" height="34"/><rect x="541.9" y="82" width="2.4" height="34"/><rect x="560.3" y="82" width="2.4" height="34"/><rect x="562.6" y="82" width="2.4" height="34"/><rect x="564.9" y="82" width="2.4" height="34"/><rect x="567.2" y="82" width="2.4" height="34"/><rect x="569.5" y="82" width="2.4" height="34"/><rect x="571.8" y="82" width="2.4" height="34"/><rect x="576.4" y="82" width="2.4" height="34"/><rect x="578.7" y="82" width="2.4" height="34"/><rect x="581.0" y="82" width="2.4" height="34"/><rect x="583.3" y="82" width="2.4" height="34"/><rect x="585.6" y="82" width="2.4" height="34"/><path d="M298.1 78V120" stroke="#c33" stroke-width="2"/></svg></figure>
+
+<h2>The registers</h2>
+<table>
+<tr><th>Address</th><th>Name</th><th>What it does</th></tr>
+<tr><td><code>FF20</code></td><td>NR41</td><td>the length: 64 minus the low 6 bits, like NR11 and NR21</td></tr>
+<tr><td><code>FF21</code></td><td>NR42</td><td>volume and envelope: the same as NR12 and NR22</td></tr>
+<tr><td><code>FF22</code></td><td>NR43</td><td>the speed and the mode, see below</td></tr>
+<tr><td><code>FF23</code></td><td>NR44</td><td>bit 7: trigger. Bit 6: length on. There's no period here</td></tr>
+</table>
+<h3>NR43: three settings in one byte</h3>
+<p>Take <code>0x5B</code> as an example:</p>
+<pre><code>0x5B        0101      1       011
+bits        7 to 4    3       2 to 0
+            shift     short   divider
+            5         yes     3</code></pre>
+<p>The divider and the shift give the time between two steps:</p>
+<pre><code>divider 0         8 cycles
+divider 1 to 7    divider * 16 cycles
+
+then shift that LEFT by "shift":     3 * 16 = 48,    48 &lt;&lt; 5 = 1536 cycles</code></pre>
+<p>A short time gives a hiss, and a long one gives a rumble.</p>
+<p class="sidenote">From Pan Docs: <a href="https://gbdev.io/pandocs/Audio_Registers.html#ff22--aud4poly-channel-4-frequency--randomness">FF22</a> for the speed, and <a href="https://gbdev.io/pandocs/Audio_details.html#noise-channel-ch4">Noise channel</a> for the LFSR. Pan Docs gives the speed in Hz; the cycles above are the same thing the other way around. On the real chip, a shift of 14 or 15 stops the noise. We leave that out.</p>
+
+<h2>Check yourself</h2>
+<div data-quiz="noise"></div>
+
+<h2>Your task: first half</h2>
+<div class="task">
+<h3>Make the bits</h3>
+<ol>
+<li>Add the constants <code>NR41</code> to <code>NR44</code> (<code>0x20</code> to <code>0x23</code>), and a new field in <code>Pulse</code>: <code>lfsr: u16</code>. The other channels won't use it.</li>
+<li><code>noise_period :: proc(v: u8) -&gt; int</code>. <code>v</code> is NR43. Return the cycles between two steps. Run <code>noise_period_test</code> before you go on.</li>
+<li><code>noise_shift :: proc(bits: u16, short: bool) -&gt; u16</code>. Do one step and return the new number. Run <code>noise_shift_test</code>, then <code>noise_repeat_test</code>.</li>
+<li><code>noise_tick :: proc(p: ^Pulse, v: u8, cycles: int)</code>. It has the same shape as <code>wave_tick</code>. The time comes from <code>noise_period</code>, and each step replaces <code>p.lfsr</code>. Bit 3 of <code>v</code> is short mode.</li>
+<li><code>noise_level :: proc(p: Pulse) -&gt; u8</code>. Return the volume if the channel is on and bit 0 of <code>lfsr</code> is 1. Otherwise return 0.</li>
+<li>Save the tests below as <code>code/tests/noise_test.odin</code>.</li>
+</ol>
+<p class="sidenote"><strong>Watch out in step 2:</strong> if <code>noise_period</code> returns 0, the loop in <code>noise_tick</code> never ends and your tests hang. That's what happens if you forget the special case for divider 0. Press Ctrl+C if you get stuck there.</p>
+<p class="sidenote">Hint for step 2: make the divider an <code>int</code> before you multiply. In a <code>u8</code>, <code>7 * 16</code> fits, but shifting it left doesn't.</p>
+<p class="sidenote">Hint for step 3: to replace one bit, clear it first, then put the new one in with <code>|</code>. For bit 7, the mask that keeps everything else is <code>0xFF7F</code>. Bit 15 is always 0 before you write it, because the last shift moved a 0 in. Parameters can't be changed, so work on a copy.</p>
+</div>
+<pre><code>package tests
+import "core:testing"
+import gb ".."
+
+@(test)
+noise_period_test :: proc(t: ^testing.T) {
+	testing.expect_value(t, gb.noise_period(0x00), 8)       // divider 0 counts as a half
+	testing.expect_value(t, gb.noise_period(0x01), 16)
+	testing.expect_value(t, gb.noise_period(0x07), 112)
+	testing.expect_value(t, gb.noise_period(0x10), 16)      // shift 1: twice as long
+	testing.expect_value(t, gb.noise_period(0x53), 1536)    // 48 &lt;&lt; 5
+	testing.expect_value(t, gb.noise_period(0x5B), 1536)    // bit 3 is not part of the speed
+	testing.expect_value(t, gb.noise_period(0xD7), 917504)  // 112 &lt;&lt; 13: needs an int
+}
+
+@(test)
+noise_shift_test :: proc(t: ^testing.T) {
+	testing.expect_value(t, gb.noise_shift(0x0000, false), 0x4000)  // 0 and 0 are the same: 1 comes in at the top
+	testing.expect_value(t, gb.noise_shift(0x0003, false), 0x4001)  // so are 1 and 1
+	testing.expect_value(t, gb.noise_shift(0x0001, false), 0x0000)  // different: 0 comes in
+	testing.expect_value(t, gb.noise_shift(0x0002, false), 0x0001)
+	testing.expect_value(t, gb.noise_shift(0x0000, true), 0x4040)   // short: the new bit goes to bit 7 too
+	testing.expect_value(t, gb.noise_shift(0x0081, true), 0x0000)   // and replaces what was there
+	testing.expect_value(t, gb.noise_shift(0x0081, false), 0x0040)  // but only in short mode
+}
+
+@(test)
+noise_repeat_test :: proc(t: ^testing.T) {
+	bits: u16 = 0
+	count := 0
+	for count &lt; 40000 {                                     // how long until it starts over?
+		bits = gb.noise_shift(bits, false)
+		count += 1
+		if bits == 0 do break
+	}
+	testing.expect_value(t, count, 32767)
+	bits = 0
+	count = 0
+	for count &lt; 40000 {
+		bits = gb.noise_shift(bits, true)
+		count += 1
+		if bits &amp; 0x7F == 0 do break
+	}
+	testing.expect_value(t, count, 127)
+}
+
+@(test)
+noise_tick_test :: proc(t: ^testing.T) {
+	p: gb.Pulse
+	gb.noise_tick(&amp;p, 0x01, 15)                             // one shift every 16 cycles
+	testing.expect_value(t, p.lfsr, 0x0000)
+	gb.noise_tick(&amp;p, 0x01, 1)
+	testing.expect_value(t, p.lfsr, 0x4000)
+	gb.noise_tick(&amp;p, 0x01, 32)                             // two more
+	testing.expect_value(t, p.lfsr, 0x7000)
+	p = gb.Pulse{}
+	gb.noise_tick(&amp;p, 0x09, 16)                             // bit 3 is on: short mode
+	testing.expect_value(t, p.lfsr, 0x4040)
+}
+
+@(test)
+noise_level_test :: proc(t: ^testing.T) {
+	testing.expect_value(t, gb.noise_level(gb.Pulse{on = true, volume = 9, lfsr = 0x0001}), 9)
+	testing.expect_value(t, gb.noise_level(gb.Pulse{on = true, volume = 9, lfsr = 0x7FFE}), 0)
+	testing.expect_value(t, gb.noise_level(gb.Pulse{on = false, volume = 9, lfsr = 0x0001}), 0)
+}</code></pre>
+<p>All 188 tests should pass.</p>
+
+<h2>Your task: second half</h2>
+<div class="task">
+<h3>Channel 4</h3>
+<ol>
+<li>Add <code>ch4: Pulse</code> in <code>Bus</code>.</li>
+<li>In <code>bus_write</code>, add the cases <code>0xFF20</code>, <code>0xFF21</code> and <code>0xFF23</code>. They work like <code>0xFF16</code>, <code>0xFF17</code> and <code>0xFF19</code>, with one addition: a trigger also sets <code>lfsr</code> to 0. NR43 needs no case, because the general one stores it.</li>
+<li>In <code>apu_tick</code>, channel 4 needs four lines: its envelope, its length, its <code>noise_tick</code>, and its level in the mix.</li>
+<li>Save the tests below as <code>code/tests/channel4_test.odin</code>.</li>
+</ol>
+<p class="sidenote">Hint: <code>pulse_trigger</code>, <code>pulse_envelope</code> and <code>pulse_length</code> all work here without a change. When you copy a line from channel 2, check two things in it: the channel, and the register.</p>
+</div>
+<pre><code>package tests
+import "core:testing"
+import gb ".."
+
+@(test)
+channel4_trigger_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	gb.bus_write(&amp;b, 0xFF21, 0xA3)
+	b.ch4.lfsr = 0x1234
+	gb.bus_write(&amp;b, 0xFF23, 0x40)                          // bit 7 is off: not a trigger
+	testing.expect_value(t, b.ch4.on, false)
+	testing.expect_value(t, b.ch4.lfsr, 0x1234)
+	gb.bus_write(&amp;b, 0xFF23, 0x80)
+	testing.expect_value(t, b.ch4.on, true)
+	testing.expect_value(t, b.ch4.volume, 10)
+	testing.expect_value(t, b.ch4.length, 64)
+	testing.expect_value(t, b.ch4.lfsr, 0)                  // the noise starts over
+	gb.bus_write(&amp;b, 0xFF21, 0x07)                          // top five bits 0: off at once
+	testing.expect_value(t, b.ch4.on, false)
+}
+
+@(test)
+channel4_length_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	gb.bus_write(&amp;b, 0xFF20, 0xFC)                          // only the low 6 bits count: 64 - 60 = 4
+	testing.expect_value(t, b.ch4.length, 4)
+	gb.bus_write(&amp;b, 0xFF21, 0xF0)
+	gb.bus_write(&amp;b, 0xFF23, 0xC0)                          // trigger, with the length enabled
+	for _ in 0..&lt;4 * 16384 / 4 - 1 do gb.apu_tick(&amp;b, 4)
+	testing.expect_value(t, b.ch4.on, true)
+	gb.apu_tick(&amp;b, 4)
+	testing.expect_value(t, b.ch4.on, false)
+}
+
+@(test)
+channel4_envelope_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	gb.bus_write(&amp;b, 0xFF21, 0xF1)                          // from 15, one down at each envelope step
+	gb.bus_write(&amp;b, 0xFF23, 0x80)
+	for _ in 0..&lt;3 * 65536 / 4 do gb.apu_tick(&amp;b, 4)
+	testing.expect_value(t, b.ch4.volume, 12)
+}
+
+@(test)
+channel4_sound_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	gb.bus_write(&amp;b, 0xFF21, 0xF0)
+	gb.bus_write(&amp;b, 0xFF22, 0x33)                          // a new bit every 384 cycles
+	gb.bus_write(&amp;b, 0xFF23, 0x80)
+	for _ in 0..&lt;4 * 70224 / 4 do gb.apu_tick(&amp;b, 4)        // 4 frames: 731 bits
+	high, changes := 0, 0
+	loudest: f32 = 0
+	for i in 0..&lt;b.sample_count {
+		if b.samples[i] &gt; 0 do high += 1
+		if i &gt; 0 &amp;&amp; b.samples[i] != b.samples[i - 1] do changes += 1
+		loudest = max(loudest, b.samples[i])
+	}
+	testing.expect_value(t, loudest, f32(15) / 60)
+	testing.expectf(t, high &gt; 1000 &amp;&amp; high &lt; 2200, "about half of the 3200 samples should be high, got %v", high)
+	testing.expectf(t, changes &gt; 240 &amp;&amp; changes &lt; 320, "about 280 changes in 4 frames, got %v", changes)
+}</code></pre>
+<p>All 192 tests should pass. The mix still fits, too: four channels at 15 make 60, which is exactly what you divide by.</p>
+
+<h2>Try it</h2>
+<p>The new demo has four parts: the same noise in long and then short mode, an explosion, two bars of drums, and <em>Ode to Joy</em> with all four channels. From the <code>code</code> folder:</p>
+<pre><code>odin run . -- ../assets/tune-band.gb</code></pre>
+<p>Then play Pokémon Red, Dr. Mario or Super Mario Land.</p>
+<table>
+<tr><th>If you hear</th><th>Look at</th></tr>
+<tr><td>no noise at all</td><td>the <code>0xFF23</code> case, then the mix</td></tr>
+<tr><td>the first two sounds are the same</td><td>short mode: the bit 3 mask in <code>noise_tick</code>, and bit 7 in <code>noise_shift</code></td></tr>
+<tr><td>noise that never fades</td><td>the envelope line in <code>apu_tick</code></td></tr>
+<tr><td>a hiss where you expect a drum</td><td>the shift in <code>noise_period</code></td></tr>
+</table>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://gbdev.io/pandocs/Audio_details.html#noise-channel-ch4">Pan Docs: Noise channel</a>. It also explains how a game can lock the noise up by accident.</p>
+
+<div class="callout ask"><strong>Stuck or curious?</strong> Ask me anything, or say "check it" after any step. Next time: the last three sound registers, for the overall volume, left and right, and the power switch.</div>
+
+<nav class="course"><a href="0038-the-wave-channel.html">← Lesson 38: the wave channel</a><a href="../reference/glossary.html">Glossary</a><span>Lesson 40: the sound controls →</span></nav>
+<script>
+window.QUIZZES={noise:[
+ {q:"The number ends in <code>...10</code>: bit 1 is 1 and bit 0 is 0. Which new bit goes in at the top?",options:["1, because they differ","0, because they differ","1, because bit 1 is 1","0, because bit 0 is 0"],answer:1,why:"The new bit is 1 only when bits 0 and 1 are the same."},
+ {q:"NR43 is <code>0x21</code>. How many cycles are there between two steps?",options:["16","32","64","8"],answer:2,why:"Divider 1 gives 16 cycles, and the shift is 2: 16 << 2 is 64."},
+ {q:"Which test tells you whether NR43 asks for short mode?",options:["<code>v &amp; 0x03 != 0</code>","<code>v &amp; 0x04 != 0</code>","<code>v &amp; 0x08 != 0</code>","<code>v &gt;&gt; 3 != 0</code>"],answer:2,why:"Bit 3 is worth 8. v >> 3 keeps the four shift bits as well, so it's true far too often."},
+ {q:"Why does short mode sound more like a note?",options:["It plays louder","The bits repeat after only 127 steps","It runs at twice the speed","It uses wave RAM"],answer:1,why:"A pattern that repeats quickly enough is a tone."},
+ {q:"From Lesson 38: <code>level</code> is 12 and <code>volume</code> is 1. In Odin, what is <code>level &gt;&gt; volume - 1</code>?",options:["12","6","5","11"],answer:2,why:">> goes before -, so it's (12 >> 1) - 1. With parentheses, level >> (volume - 1) is 12."}
+]};
+</script>
+</main></body></html>

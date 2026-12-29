@@ -26,6 +26,7 @@ Bus :: struct{
     ch1:           Pulse,
     ch2:           Pulse,
     ch3:           Pulse,
+    ch4:           Pulse,
     sample_cycles: int, 
     samples:       [4096]f32,
     sample_count:  int,
@@ -99,6 +100,16 @@ bus_write :: proc(b: ^Bus, addr: u16, v:u8) {
                               b.ch3.length = 256 - int(v)
         case 0xFF1E:          b.io[NR34] = v
                               if v & 0x80 != 0 do wave_trigger(&b.ch3, b.io[NR30])
+        case 0xFF20:          b.io[NR41] = v
+                              b.ch4.length = 64 - int(v & 0x3F)
+        case 0xFF21:          b.io[NR42] = v
+                              if v & 0xF8 == 0 do b.ch4.on = false
+        case 0xFF23:          b.io[NR44] = v
+                              if v & 0x80 != 0 {
+                                                pulse_trigger(&b.ch4, b.io[NR42])
+                                                b.ch4.lfsr = 0                       
+                                                }
+
         case 0xFF41:          b.io[STAT] = (v & 0x78) | (b.io[STAT] & 0x07)
         case 0xFF44:
         case 0xFF46:          b.io[addr - 0xFF00] = v
