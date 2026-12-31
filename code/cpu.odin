@@ -1,6 +1,5 @@
 package gb
 import "core:fmt"
-import "core:c"
 
 Registers :: struct {
     a: u8,
@@ -621,7 +620,6 @@ sla :: proc(cpu: ^Cpu, v: u8) -> u8{
 }
 
 srl :: proc(cpu: ^Cpu, v: u8) -> u8{
-    old_c := u8(cpu.r.f.c)
     bit0:= v & 0x01   
     new_v := (v >> 1)
     cpu.r.f.c = true if bit0 == 1 else false

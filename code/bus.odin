@@ -65,8 +65,7 @@ bus_read :: proc(b: ^Bus, addr: u16) -> u8 {
 
 bus_write :: proc(b: ^Bus, addr: u16, v:u8) {
     switch addr{
-        case 0x2000..=0x3FFF: m := mapper(b.rom)
-                              select_rom_bank(b, addr, v)
+        case 0x2000..=0x3FFF: select_rom_bank(b, addr, v)
         case 0x0000..=0x1FFF: b.ram_enabled = v & 0xF == 0xA
         case 0x4000..=0x5FFF: m := mapper(b.rom)
                               b.ram_bank = v & ram_bank_mask(m)

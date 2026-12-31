@@ -48,14 +48,3 @@ ram_size :: proc(rom: []u8) -> int {
     }
 
 }
-
-
-// Byte at 0149	    RAM	        Size
-// 02	            1 bank	    0x2000
-// 03	            4 banks	    0x8000
-// 04	            16 banks	0x20000
-// 05	            8 banks	    0x10000
-
-
-// Return the size from the table. 
-// For any other value, and for a ROM too short to have that byte, return 0x8000, the size you've used so far.
