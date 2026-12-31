@@ -1,0 +1,238 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Lesson 41 · Tall sprites</title>
+<link rel="stylesheet" href="../assets/style.css"><script src="../assets/quiz.js"></script></head><body><main>
+<div class="kicker">Lesson 41 · Milestone: more games</div>
+<h1>Give them legs</h1>
+<p class="lede">Many games draw their characters with sprites that are 16 pixels high. Yours stops at 8, so those characters lose their lower half. Today you fix that, and add the two rules the real screen has about sprites on the same line. About 40 minutes, in two halves.</p>
+
+<h2>Two tiles, one sprite</h2>
+<p>Bit 2 of LCDC picks the size of <strong>all</strong> sprites at once: 0 is 8×8, and 1 is 8×16. This is today's demo, drawn by your code as it is now, and as it should be:</p>
+<figure><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAowAAAC0CAMAAAApW40NAAAADFBMVEX///9/f38AAABVVVUOfM2GAAAAAWJLR0QAiAUdSAAAAAd0SU1FB+oMHRMoJ/q/9u8AAAAldEVYdGRhdGU6Y3JlYXRlADIwMjYtMTItMjlUMTk6Mzk6NTMrMDA6MDBgnC1wAAAAJXRFWHRkYXRlOm1vZGlmeQAyMDI2LTEyLTI5VDE5OjM5OjUzKzAwOjAwEcGVzAAAACh0RVh0ZGF0ZTp0aW1lc3RhbXAAMjAyNi0xMi0yOVQxOTo0MDozOSswMDowMPHl3JMAAAO5SURBVHja7duBbtpIFEDRbPz//7xCaQVJNoA9M85N9hypUJCexgxXoXHNywtD/rnx3cfC/5wYyRAjGWIkQ4xkiJEMMZIhRjLESIYYyRAjGWIkQ4xkiJEMMZIhxl/g9fXy583bo73zf2fXr3tvrUKM16M7uifH5o7Mjqy1jBjnEeOw1xtnzu7dkPtrFWJ8O8bb+yO7ccbs2Pu2kBjnEeMExz8ctu1yv21H5rc/ZqzViPFydNfbfUb2cu/s2Pu2mBhnEeOgy6EdO6zrzLEYr7eja/2GGO+9vrmzY+/bUmKcR4xDxg7seMj737h7a/38GMf2cu/syFoLiXEmMQ4Z/cfs8dMD+9+4r9fqxLjnl7LnX9/82ehpHTHOI8Yh33XSe+8J4p9w0nvkv9mc9D55Ez7O3t6PrSXGXxHjuRc7vF/z/d9G1irEOLYf582OXhyzeBPFOGcfxciLGMUYIkYxZhRiPPeSurHZ6K8vv4MYxZjRiPHi+Fs8csJ87+zYyXnuEqMYMyoxnnnhyMjsyFo8IMZ9s2JcqBHjmRcbj8xKcSkx7pkV41KVGMe+oHa9XTsrxqXEuGdWjEtVYhy7DOz2ft3syEo8QYzPz4pxsUaMI5fj7buk7vjsyEo8RYzPzopxuUqMIEY6xEiGGMkQIxliJEOMZIiRDDGSIUYyxEiGGMkQIxliJEOMZIiRDDGSIUYyxEiGGMkQIxliJEOMZIiRDDGSIUYyxEiGGMkQIxliJEOMZIiRDDGSIUYyxEiGGMkQIxliJEOMZIiRDDGSIUYyxEiGGMkQIxliJEOMZIiRDDGSIUYyxEiGGMkQIxliJEOMZIiRDDGSIUYyxEiGGMkQIxliJEOMZIiRDDGSIUYyxEiGGMkQIxliJEOMZIiRDDGSIUYyxEiGGMkQIxliJEOMZIiRDDGSIUYyxEiGGMkQIxliJEOMZIhxsdcPPP/++VuPYqwd+5l7I0YxZvZmUoz//cjznz2OsXXsZ+7NFLUXWHv+lhi/3pspaj/6a8/f8jH99d6IUYyZvZmW47Zd7rft449jz7/3+NRO7djP25tJai+w9vyVGMWY2XAxijGz4WIUY2bDxSjGzIaLUYyZDRejGDMbLkYxZjZcjGLMbLgYl8fIs8QoxgwxijFDjGLMEKMYM8QoxgwxijFDjGLMEKMYM8QoxgwxijHDF7KWfyGLZ4lRjBm+xP/5Ed9EjJ8f8U18TPuYzhCjGDMen9qBk4iRDDGSIUYyxEiGGMkQIxliJEOMZIiRDDGSIcZ5/gW98UDJEHk/8wAAAABJRU5ErkJggg==" alt="Left: heads without bodies and twelve half pillars. Right: whole people and ten whole pillars" style="width:100%;height:auto;image-rendering:pixelated"></figure>
+<p>A tall sprite is two tiles, one above the other. The top one has an <strong>even</strong> number, and the bottom one is the next tile. The chip ignores bit 0 of the tile number, so 4 and 5 both mean "tile 4 on top, tile 5 below".</p>
+
+<h3>The rows already work</h3>
+<p>Each tile takes 16 bytes, 2 for each row, and the tiles sit one after the other in memory. Look at what <code>tile_pixel</code> does with a row past 7:</p>
+<pre><code>addr = tile * 16 + y * 2
+
+tile 4, row 7     64 + 14 = 78      the last row of tile 4
+tile 4, row 8     64 + 16 = 80      which is 5 * 16: the first row of tile 5</code></pre>
+<p>So if you ask for row 8 of tile 4, you get row 0 of tile 5. You don't need any code for the second tile.</p>
+
+<h3>Flipping</h3>
+<p>A Y flip turns over the whole sprite, all 16 rows, so the bottom tile ends up on top. Row 0 becomes row 15, and row 15 becomes row 0. Your <code>row ~ 7</code> only does that for 8 rows.</p>
+
+<h2>Check yourself</h2>
+<div data-quiz="tall"></div>
+
+<h2>Your task: first half</h2>
+<div class="task">
+<h3>Tall sprites</h3>
+<ol>
+<li><code>sprite_height :: proc(b: ^Bus) -&gt; int</code>. Return 16 if bit 2 of LCDC is set, otherwise 8.</li>
+<li>In <code>sprite_pixel</code>, use it for the check that the row is inside the sprite.</li>
+<li>Make the Y flip work for both heights.</li>
+<li>When sprites are tall, clear bit 0 of the tile number. Small sprites keep their odd numbers.</li>
+<li>Save the tests below as <code>code/tests/tall_sprite_test.odin</code>.</li>
+</ol>
+<p class="sidenote">Hint for step 3: which simple sum turns 0 into 15 and 15 into 0? And 0 into 7, when the height is 8?</p>
+<p class="sidenote">Hint for step 4: to clear one bit, mask with every other bit on. For bit 0 of a byte, that's <code>1111 1110</code>.</p>
+</div>
+<pre><code>package tests
+import "core:testing"
+import gb ".."
+
+// Tiles 4 and 5: each row of 8 pixels has its own shade pattern, so no two rows of the 16 look the same.
+tall_scene :: proc(b: ^gb.Bus) {
+	b.io[LCDC] = 0x97                                       // like 0x93, plus bit 2: tall sprites
+	for i in 0..&lt;32 do b.vram[4*16 + i] = u8(i * 7 + 1)
+}
+
+// What row 0 to 15 of the tall sprite should look like at column x.
+tall_pixel :: proc(b: ^gb.Bus, x, row: int) -&gt; u8 {
+	return gb.tile_pixel(b, row &lt; 8 ? 4 : 5, u8(x), u8(row % 8))
+}
+
+@(test)
+sprite_height_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	b.io[LCDC] = 0xFB                                       // everything on except bit 2
+	testing.expect_value(t, gb.sprite_height(&amp;b), 8)
+	b.io[LCDC] = 0x04                                       // only bit 2
+	testing.expect_value(t, gb.sprite_height(&amp;b), 16)
+}
+
+@(test)
+tall_sprite_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	tall_scene(&amp;b)
+	put_sprite(&amp;b, 0, 20, 30, 4)
+	put_sprite(&amp;b, 1, 20, 30, 5)                            // an odd number: bit 0 is ignored, so it's the same sprite
+	for y in 0..&lt;16 do for x in 0..&lt;8 {
+		want := tall_pixel(&amp;b, x, y)
+		even := gb.sprite_pixel(&amp;b, 0, u8(20 + x), u8(30 + y))
+		odd := gb.sprite_pixel(&amp;b, 1, u8(20 + x), u8(30 + y))
+		testing.expectf(t, even == want, "tile 4, x=%d row=%d: expected %d, got %d", x, y, want, even)
+		testing.expectf(t, odd == want, "tile 5, x=%d row=%d: expected %d, got %d", x, y, want, odd)
+	}
+	for x in 0..&lt;8 {                                        // nothing above it or below it
+		testing.expect_value(t, gb.sprite_pixel(&amp;b, 0, u8(20 + x), 29), 0)
+		testing.expect_value(t, gb.sprite_pixel(&amp;b, 0, u8(20 + x), 46), 0)
+	}
+}
+
+@(test)
+tall_flip_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	tall_scene(&amp;b)
+	put_sprite(&amp;b, 0, 0, 0, 4, 0x40)                        // Y flip: the whole sprite, so tile 5 is on top
+	put_sprite(&amp;b, 1, 0, 0, 4, 0x20)                        // X flip: the tiles stay where they are
+	for y in 0..&lt;16 do for x in 0..&lt;8 {
+		fy := gb.sprite_pixel(&amp;b, 0, u8(x), u8(y))
+		fx := gb.sprite_pixel(&amp;b, 1, u8(x), u8(y))
+		testing.expectf(t, fy == tall_pixel(&amp;b, x, 15 - y), "Y flip, x=%d row=%d: expected %d, got %d", x, y, tall_pixel(&amp;b, x, 15 - y), fy)
+		testing.expectf(t, fx == tall_pixel(&amp;b, 7 - x, y), "X flip, x=%d row=%d: expected %d, got %d", x, y, tall_pixel(&amp;b, 7 - x, y), fx)
+	}
+}
+
+@(test)
+small_sprite_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	tall_scene(&amp;b)
+	b.io[LCDC] = 0x93                                       // small again: tile 5 is a tile of its own
+	put_sprite(&amp;b, 0, 0, 0, 5)
+	for y in 0..&lt;8 do for x in 0..&lt;8 {
+		testing.expect_value(t, gb.sprite_pixel(&amp;b, 0, u8(x), u8(y)), tall_pixel(&amp;b, x, 8 + y))
+	}
+	testing.expect_value(t, gb.sprite_pixel(&amp;b, 0, 0, 8), 0)
+}</code></pre>
+<p>All 202 tests should pass. Run the demo now, from the <code>code</code> folder, and everyone should have legs:</p>
+<pre><code>odin run . -- ../assets/tall-sprites.gb</code></pre>
+<p>You'll see 12 pillars. A real Game Boy shows only 10, and that's the second half.</p>
+
+<h2>Ten on a line</h2>
+<p>Before it draws a line, the screen goes through the sprite list from the start, and picks the sprites that touch that line. That's what the first 80 cycles of each line are for: the ones you added for Pokémon Red's title screen. It stops when it has <strong>10</strong>, and the rest aren't drawn on that line.</p>
+<p>It only looks at Y. A sprite that's off the left or right side of the screen still takes one of the 10 places.</p>
+
+<h3>Who's in front?</h3>
+<p>So far, when two sprites overlap, you draw the one that comes first in the list. The real rule is:</p>
+<ol>
+<li>The sprite with the <strong>smaller X</strong>, further to the left, wins.</li>
+<li>If both have the same X, the first one in the list wins.</li>
+</ol>
+<p>See-through pixels don't count: the winner is picked among the sprites with a solid pixel at that spot. Only then does the winner's "behind the background" flag matter.</p>
+<p class="sidenote">From Pan Docs: <a href="https://gbdev.io/pandocs/OAM.html#object-priority-and-conflicts">Object priority and conflicts</a>.</p>
+
+<h3>It's faster, too</h3>
+<p>Right now, every pixel goes through all 40 sprites. That's 160 × 40 checks for each line. If you pick the sprites once per line, each pixel only looks at the few that matter. In my copy, a frame of the demo went from about 8 ms to about 1 ms.</p>
+
+<h2>Your task: second half</h2>
+<div class="task">
+<h3>Pick, then draw</h3>
+<ol>
+<li><code>line_sprites :: proc(b: ^Bus, y: u8) -&gt; ([10]int, int)</code>. Go through the 40 sprites and return the <strong>numbers</strong> (0 to 39) of the first 10 that touch line <code>y</code>, and how many you found. Run <code>line_sprites_test</code>.</li>
+<li>Give <code>screen_pixel</code> a fourth parameter, <code>sprites: []int</code>, and loop over that instead of <code>0..&lt;40</code>.</li>
+<li>In that loop, don't return at the first solid pixel. Remember the best sprite so far and its shade, and replace it only when another one has a smaller X. After the loop, use the winner's flags as you do now.</li>
+<li>In <code>draw_line</code>, call <code>line_sprites</code> once, before the loop over <code>x</code>, and pass the result to <code>screen_pixel</code>.</li>
+<li>Update three older test files with the command below, <strong>once</strong>, and save the new tests as <code>code/tests/sprite_limit_test.odin</code>.</li>
+</ol>
+<p class="sidenote">Hint for steps 1 and 4: a proc can return two values. You receive both with <code>list, count := line_sprites(b, y)</code>, and <code>list[:count]</code> is a slice with just the ones you found.</p>
+<p class="sidenote">Hint for step 3: start with <code>best := -1</code>, which means "none yet". If it's still -1 after the loop, there's no sprite here.</p>
+</div>
+<h3>Updating the older tests</h3>
+<p>The older tests call <code>screen_pixel</code> without a list of sprites. This command makes them use <code>pixel_at</code>, a helper in the new test file. It also moves one sprite in <code>sprite_test.odin</code> by a pixel, because that test expected the old rule about who wins. Run it from the <code>code</code> folder:</p>
+<pre><code>perl -pi -e 's/gb\.screen_pixel\(/pixel_at(/g; s/put_sprite\(&amp;b, 1, 0, 0, 2\) /put_sprite(&amp;b, 1, 1, 0, 2) /' tests/palette_test.odin tests/sprite_test.odin tests/window_test.odin</code></pre>
+<pre><code>package tests
+import "core:testing"
+import gb ".."
+
+// One pixel of the screen, with the sprites of its line.
+pixel_at :: proc(b: ^gb.Bus, x, y: u8) -&gt; u8 {
+	list, count := gb.line_sprites(b, y)
+	return gb.screen_pixel(b, x, y, list[:count])
+}
+
+@(test)
+line_sprites_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	_, count := gb.line_sprites(&amp;b, 0)                      // all 40 are at Y 0: above the screen
+	testing.expect_value(t, count, 0)
+	put_sprite(&amp;b, 5, 10, 50, 1)
+	put_sprite(&amp;b, 9, 100, 47, 1)
+	put_sprite(&amp;b, 39, -8, 50, 1)                           // hidden at the left, but it still counts
+	list: [10]int
+	list, count = gb.line_sprites(&amp;b, 50)
+	testing.expect_value(t, count, 3)
+	testing.expect_value(t, list[0], 5)                     // in the order of the sprite list
+	testing.expect_value(t, list[1], 9)
+	testing.expect_value(t, list[2], 39)
+	_, count = gb.line_sprites(&amp;b, 57)                      // the last row of 5 and 39, below 9
+	testing.expect_value(t, count, 2)
+	_, count = gb.line_sprites(&amp;b, 58)
+	testing.expect_value(t, count, 0)
+	b.io[LCDC] = 0x04                                       // tall: 8 rows more
+	_, count = gb.line_sprites(&amp;b, 58)
+	testing.expect_value(t, count, 3)
+	_, count = gb.line_sprites(&amp;b, 65)
+	testing.expect_value(t, count, 2)
+	_, count = gb.line_sprites(&amp;b, 66)
+	testing.expect_value(t, count, 0)
+}
+
+@(test)
+ten_sprites_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	sprite_scene(&amp;b)
+	for i in 0..&lt;16 do b.vram[i] = 0                        // an empty background
+	for i in 0..&lt;12 do put_sprite(&amp;b, i, i * 10, 20, 1)     // twelve side by side
+	list, count := gb.line_sprites(&amp;b, 20)
+	testing.expect_value(t, count, 10)
+	testing.expect_value(t, list[9], 9)
+	gb.draw_line(&amp;b, 20)
+	testing.expect_value(t, b.screen[20][0], 1)             // the first
+	testing.expect_value(t, b.screen[20][90], 1)            // the tenth
+	testing.expect_value(t, b.screen[20][100], 0)           // the eleventh is gone
+	testing.expect_value(t, b.screen[20][110], 0)
+}
+
+@(test)
+left_sprite_wins_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	sprite_scene(&amp;b)
+	put_sprite(&amp;b, 0, 34, 20, 1)                            // shade 1
+	put_sprite(&amp;b, 1, 30, 20, 2)                            // shade 2, further left
+	testing.expect_value(t, pixel_at(&amp;b, 31, 20), 2)
+	testing.expect_value(t, pixel_at(&amp;b, 35, 20), 2)        // both are here: the left one wins
+	testing.expect_value(t, pixel_at(&amp;b, 39, 20), 1)
+	put_sprite(&amp;b, 1, 34, 20, 2)
+	testing.expect_value(t, pixel_at(&amp;b, 35, 20), 1)        // the same X: the first in the list wins
+	put_sprite(&amp;b, 1, 30, 20, 2, 0x80)                      // the winner goes behind the background...
+	testing.expect_value(t, pixel_at(&amp;b, 35, 20), 3)        // ...so that's what you see, and not sprite 0
+}</code></pre>
+<p>All 205 tests should pass.</p>
+
+<h2>Try it</h2>
+<p>Run the demo again. Now there should be 10 pillars, with a gap at the right where the last two were.</p>
+<table>
+<tr><th>If you see</th><th>Look at</th></tr>
+<tr><td>heads without bodies</td><td>the row check in <code>sprite_pixel</code></td></tr>
+<tr><td>the upside-down person is cut in half</td><td>the Y flip. It has to turn over all 16 rows</td></tr>
+<tr><td>the person standing at the right is legs on top of a pillar</td><td>bit 0 of the tile number</td></tr>
+<tr><td>still 12 pillars</td><td><code>draw_line</code>, and where <code>line_sprites</code> stops</td></tr>
+</table>
+<p>Tetris, Super Mario Land, Pokémon Red and Dr. Mario only used small sprites when I played them, so they should look the same as before.</p>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://gbdev.io/pandocs/OAM.html">Pan Docs: Object Attribute Memory</a>. It's short, and you now know everything in it.</p>
+
+<div class="callout ask"><strong>Stuck or curious?</strong> Ask me anything, or say "check it" after any step. Next time: MBC5, the last cartridge chip on your list.</div>
+
+<nav class="course"><a href="0040-sound-controls.html">← Lesson 40: the sound controls</a><a href="../reference/glossary.html">Glossary</a><span>Lesson 42: MBC5 →</span></nav>
+<script>
+window.QUIZZES={tall:[
+ {q:"Sprites are tall, and a sprite has tile number 9. Which tiles does it show?",options:["9 on top, 10 below","8 on top, 9 below","9 on top, 8 below","Only tile 9"],answer:1,why:"Bit 0 is ignored: 9 is 1001, which becomes 1000. That's 8, and the next tile is 9."},
+ {q:"Which bit of LCDC makes sprites tall, and what's its mask?",options:["Bit 2, <code>0x02</code>","Bit 2, <code>0x04</code>","Bit 4, <code>0x04</code>","Bit 3, <code>0x08</code>"],answer:1,why:"Bit 2 is worth 1 << 2, which is 4. 0x02 is bit 1, the one that switches sprites on."},
+ {q:"Twelve sprites touch a line. The first three in the list are off the left side of the screen. How many can you see on that line?",options:["12","10","9","7"],answer:3,why:"The first 10 are picked by Y alone, and three of those are out of sight. That leaves 7."},
+ {q:"Two sprites overlap with solid pixels. Sprite 3 has X 50, and sprite 7 has X 46. Which one is in front?",options:["Sprite 7, because it's further left","Sprite 3, because it's first in the list","Sprite 3, because its X is bigger","Neither: the background shows"],answer:0,why:"The smaller X wins. The order in the list only decides when both X are the same."},
+ {q:"From Lesson 40: NR51 is <code>0x48</code>. Where do you hear the channels?",options:["Channel 3 on the left, channel 4 on the right","Channel 4 on the left, channel 3 on the right","Channel 4 on both sides","Channel 4 on the left, channel 8 on the right"],answer:0,why:"The left half is 0100, so channel 3. The right half is 1000, so channel 4."}
+]};
+</script>
+</main></body></html>

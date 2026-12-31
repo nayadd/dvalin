@@ -77,12 +77,12 @@ sprite_scene :: proc(b: ^gb.Bus) {
 sprite_over_background_test :: proc(t: ^testing.T) {
 	b: gb.Bus
 	sprite_scene(&b)
-	testing.expect_value(t, gb.screen_pixel(&b, 1, 1), 3)      // no sprites yet: the background
+	testing.expect_value(t, pixel_at(&b, 1, 1), 3)      // no sprites yet: the background
 	put_sprite(&b, 39, 0, 0, 1)                                // the last of the 40 sprites
-	testing.expect_value(t, gb.screen_pixel(&b, 1, 1), 1)      // the sprite covers the background
-	testing.expect_value(t, gb.screen_pixel(&b, 9, 1), 3)      // next to the sprite: the background
+	testing.expect_value(t, pixel_at(&b, 1, 1), 1)      // the sprite covers the background
+	testing.expect_value(t, pixel_at(&b, 9, 1), 3)      // next to the sprite: the background
 	b.io[LCDC] = 0x91                                          // sprites off
-	testing.expect_value(t, gb.screen_pixel(&b, 1, 1), 3)
+	testing.expect_value(t, pixel_at(&b, 1, 1), 3)
 }
 
 @(test)
@@ -90,10 +90,10 @@ sprite_transparent_test :: proc(t: ^testing.T) {
 	b: gb.Bus
 	sprite_scene(&b)
 	put_sprite(&b, 0, 1, 0, 0)                                 // the example tile, 1 pixel to the right
-	testing.expect_value(t, gb.screen_pixel(&b, 1, 1), 3)      // sprite pixel 0 is see-through
-	put_sprite(&b, 1, 0, 0, 2)                                 // a second sprite underneath
-	testing.expect_value(t, gb.screen_pixel(&b, 1, 1), 2)      // seen through the first one
-	testing.expect_value(t, gb.screen_pixel(&b, 2, 1), 3)      // where both are solid, sprite 0 wins
+	testing.expect_value(t, pixel_at(&b, 1, 1), 3)      // sprite pixel 0 is see-through
+	put_sprite(&b, 1, 1, 0, 2)                                 // a second sprite underneath
+	testing.expect_value(t, pixel_at(&b, 1, 1), 2)      // seen through the first one
+	testing.expect_value(t, pixel_at(&b, 2, 1), 3)      // where both are solid, sprite 0 wins
 }
 
 @(test)
@@ -101,6 +101,6 @@ sprite_behind_test :: proc(t: ^testing.T) {
 	b: gb.Bus
 	sprite_scene(&b)
 	put_sprite(&b, 0, 0, 0, 1, 0x80)                           // flag bit 7: behind the background
-	testing.expect_value(t, gb.screen_pixel(&b, 1, 1), 3)      // the background's 3 covers it
-	testing.expect_value(t, gb.screen_pixel(&b, 2, 1), 1)      // but it shows where the background is 0
+	testing.expect_value(t, pixel_at(&b, 1, 1), 3)      // the background's 3 covers it
+	testing.expect_value(t, pixel_at(&b, 2, 1), 1)      // but it shows where the background is 0
 }

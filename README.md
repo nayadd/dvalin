@@ -8,6 +8,10 @@ Named after Dvalin (or Dvalinn), a dwarf craftsman of Norse myth, as a nod to Od
 
 *Pokémon Red, a 1 MB game with an MBC3 chip and battery-backed RAM. On the right, the game is saved, the emulator restarts, and Continue picks up where it left off (long pauses are shortened).*
 
+<img src="assets/zelda-intro.gif" alt="The intro of The Legend of Zelda: Link's Awakening: a ship in a storm, Link at the mast, Marin on the beach, and the title screen" width="320"> <img src="assets/zelda-walk.gif" alt="Link wakes up in Marin's house, listens to Marin, gets out of bed and walks around the room" width="320">
+
+*The Legend of Zelda: Link's Awakening. Its characters are tall sprites, 8 × 16 pixels, made of two tiles each.*
+
 <img src="assets/super-mario-land.gif" alt="Super Mario Land running in the emulator: Mario runs and jumps through World 1-1 as the level scrolls under a fixed score bar" width="320"> <img src="assets/super-mario-land-pause.png" alt="The game paused, with a PAUSE box in the bottom right corner" width="320">
 
 *Super Mario Land, the first game here that needed bank switching. The level scrolls under a fixed score bar, because the game changes the scroll position partway down every frame. On the right, the PAUSE box is drawn on the window, a second layer on top of the background.*
@@ -22,7 +26,7 @@ Named after Dvalin (or Dvalinn), a dwarf craftsman of Norse myth, as a nod to Od
 
 ## Status
 
-Work in progress. The CPU is complete and passes all of Blargg's CPU tests, and **Tetris and Pokémon Red are playable**. Super Mario Land runs and scrolls, thanks to MBC1 bank switching and line-by-line drawing. Games with a battery keep their saves in a `.sav` file. Sound plays in stereo on all four channels: two pulse channels, with notes that fade, stop and slide, the wave channel, which carries most games' bass lines, and the noise channel for drums and effects. Tall (8x16) sprites come next.
+Work in progress. The CPU is complete and passes all of Blargg's CPU tests, and **Tetris and Pokémon Red are playable**. Link's Awakening runs through its intro and the first room, drawn with tall sprites. Super Mario Land runs and scrolls, thanks to MBC1 bank switching and line-by-line drawing. Games with a battery keep their saves in a `.sav` file. Sound plays in stereo on all four channels: two pulse channels, with notes that fade, stop and slide, the wave channel, which carries most games' bass lines, and the noise channel for drums and effects. MBC5 cartridges come next.
 
 | Part | Status |
 |---|---|
@@ -33,7 +37,7 @@ Work in progress. The CPU is complete and passes all of Blargg's CPU tests, and 
 | Blargg's `cpu_instrs` test ROMs | all 11 pass |
 | Interrupts and HALT | done |
 | Timer | done |
-| Graphics (PPU) | started: background, window, 8 × 8 sprites, palettes, OAM DMA, VBlank, the LYC interrupt, line-by-line drawing |
+| Graphics (PPU) | started: background, window, sprites (8 × 8 and 8 × 16, ten per line), palettes, OAM DMA, VBlank, the LYC interrupt, line-by-line drawing |
 | Joypad input | done (keyboard: arrows, X, Z, Enter, Backspace) |
 | Cartridge banking (MBC1/3/5) | started: MBC1 (up to 512 KB) and MBC3 (up to 2 MB, no clock), with 32 KB of cartridge RAM |
 | Save games | done: battery-backed RAM is kept in a `.sav` file |

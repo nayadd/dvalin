@@ -25,11 +25,11 @@ background_palette_test :: proc(t: ^testing.T) {
 	b: gb.Bus
 	sprite_scene(&b)
 	b.io[BGP] = 0x1B                                         // reversed
-	testing.expect_value(t, gb.screen_pixel(&b, 1, 1), 0)    // colour 3 is now shade 0
-	testing.expect_value(t, gb.screen_pixel(&b, 2, 1), 3)    // colour 0 is now shade 3
+	testing.expect_value(t, pixel_at(&b, 1, 1), 0)    // colour 3 is now shade 0
+	testing.expect_value(t, pixel_at(&b, 2, 1), 3)    // colour 0 is now shade 3
 	b.io[LCDC] = 0x91                                        // the same with sprites off
-	testing.expect_value(t, gb.screen_pixel(&b, 1, 1), 0)
-	testing.expect_value(t, gb.screen_pixel(&b, 2, 1), 3)
+	testing.expect_value(t, pixel_at(&b, 1, 1), 0)
+	testing.expect_value(t, pixel_at(&b, 2, 1), 3)
 }
 
 @(test)
@@ -40,8 +40,8 @@ sprite_palette_test :: proc(t: ^testing.T) {
 	b.io[OBP1] = 0x0C                                        // colour 1 is shade 3
 	put_sprite(&b, 0, 0, 0, 1)                               // tile 1 is all colour 1
 	put_sprite(&b, 1, 8, 0, 1, 0x10)                         // flag bit 4: use OBP1
-	testing.expect_value(t, gb.screen_pixel(&b, 2, 1), 2)
-	testing.expect_value(t, gb.screen_pixel(&b, 8 + 2, 1), 3)
+	testing.expect_value(t, pixel_at(&b, 2, 1), 2)
+	testing.expect_value(t, pixel_at(&b, 8 + 2, 1), 3)
 }
 
 // The see-through and "behind" rules use colour numbers, from before the palettes.
@@ -51,12 +51,12 @@ palette_last_test :: proc(t: ^testing.T) {
 	sprite_scene(&b)
 	b.io[OBP0] = 0x00                                        // every sprite colour is shade 0...
 	put_sprite(&b, 0, 0, 0, 1)
-	testing.expect_value(t, gb.screen_pixel(&b, 1, 1), 0)    // ...but colour 1 is still solid
+	testing.expect_value(t, pixel_at(&b, 1, 1), 0)    // ...but colour 1 is still solid
 	b.io[OBP0] = 0xE4
 	b.io[BGP] = 0x1B                                         // colour 3 shows as 0, colour 0 as 3
 	put_sprite(&b, 0, 0, 0, 1, 0x80)                         // behind the background
-	testing.expect_value(t, gb.screen_pixel(&b, 1, 1), 0)    // background colour 3: it covers the sprite
-	testing.expect_value(t, gb.screen_pixel(&b, 2, 1), 1)    // background colour 0: the sprite shows
+	testing.expect_value(t, pixel_at(&b, 1, 1), 0)    // background colour 3: it covers the sprite
+	testing.expect_value(t, pixel_at(&b, 2, 1), 1)    // background colour 0: the sprite shows
 }
 
 @(test)

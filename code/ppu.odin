@@ -106,6 +106,8 @@ ppu_tick :: proc(b: ^Bus, cycles: int){
 }
 
 sprite_pixel :: proc(b: ^Bus, i: int, x, y: u8) -> u8 { // the shade of sprite i at a screen pixel, or 0 if it isn't there
+    height := sprite_height(b)
+    
     oam_y    := b.oam[i*4]
     oam_x    := b.oam[i*4 + 1]
     tile_num := b.oam[i*4 + 2]
@@ -114,7 +116,7 @@ sprite_pixel :: proc(b: ^Bus, i: int, x, y: u8) -> u8 { // the shade of sprite i
     col := int(x) - (int(oam_x) - 8)
     row := int(y) - (int(oam_y) - 16)
 
-    if !(((col >= 0) && (col <= 7)) && ((row >= 0) && (row <= 7))){
+    if !(((col >= 0) && (col <= 7)) && ((row >= 0) && (row < height))){
         return 0
     }
 
@@ -123,13 +125,14 @@ sprite_pixel :: proc(b: ^Bus, i: int, x, y: u8) -> u8 { // the shade of sprite i
     }
 
     if (flags & 0x40 != 0 ){
-        row = row ~ 7
+        row = row ~ (height - 1)
     }
+    if height == 16 do tile_num &= 0xFE
 
     return tile_pixel(b, int(tile_num), u8(col), u8(row))
 }
 
-screen_pixel :: proc(b: ^Bus, x, y: u8) -> u8{
+screen_pixel :: proc(b: ^Bus, x, y: u8, sprites: []int) -> u8{
     bg := in_window(b, x,y) ? window_pixel(b, x, y) : bg_pixel(b, x, y)
 
     bg_shade := palette_shade(b.io[BGP], bg)
@@ -137,21 +140,27 @@ screen_pixel :: proc(b: ^Bus, x, y: u8) -> u8{
     if (b.io[LCDC] & 0x02 == 0) {
         return bg_shade
     }
+    best := -1
+    best_shade: u8
 
-    for i in 0..<40 { 
+    for i in sprites { 
         shade := sprite_pixel(b, i, x, y)
-        if shade == 0 {continue}
-        flags := b.oam[i*4 +3]
-
-        if (flags & 0x80 != 0) && (bg !=0){
-            return bg_shade
-        } else {
-            palette := flags & 0x10 != 0 ? b.io[OBP1] : b.io[OBP0]
-            return palette_shade(palette, shade)
+        if shade == 0 {continue} // skip see-through pixels
+        if best == -1 || b.oam[i*4 + 1] < b.oam[best*4 + 1] {
+            best = i
+            best_shade = shade
         }
-
     }
-    return bg_shade
+    
+    if best == -1 do return bg_shade
+
+    flags := b.oam[best*4 +3]
+    if (flags & 0x80 != 0) && (bg !=0){
+        return bg_shade 
+    } else {
+        palette := flags & 0x10 != 0 ? b.io[OBP1] : b.io[OBP0]
+        return palette_shade(palette, best_shade)
+    }
 }
 
 palette_shade :: proc(palette, color: u8) -> u8 {
@@ -159,8 +168,9 @@ palette_shade :: proc(palette, color: u8) -> u8 {
 }
 
 draw_line :: proc(b: ^Bus, y: u8) {
+    sprites, count := line_sprites(b, y)
     for x in 0..<SCREEN_W {
-        b.screen[y][x] = screen_pixel(b, u8(x), y)
+        b.screen[y][x] = screen_pixel(b, u8(x), y, sprites[:count])
     }
 }
 
@@ -184,4 +194,26 @@ window_pixel :: proc(b: ^Bus, x, y: u8) -> u8 {
     py := y - b.io[WY]
 
     return map_pixel(b, 0x40, px, py)
+}
+
+sprite_height :: proc(b: ^Bus) -> int{
+    return b.io[LCDC] & 0x04 !=0 ? 16 : 8
+}
+
+line_sprites :: proc(b: ^Bus, y: u8) -> ([10]int, int){
+    list:    [10]int
+    count  := 0
+    height := sprite_height(b)
+
+    for i in 0..<40 {
+        row := int(y) - (int(b.oam[i*4]) - 16)
+
+        if row >= 0 && row < height {
+            list[count] = i 
+            count += 1
+            if count == 10 do break
+        }
+    }
+
+    return list, count
 }

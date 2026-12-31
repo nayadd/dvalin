@@ -29,6 +29,8 @@ main :: proc() {
         b.io[NR50] = 0x77
         b.io[NR51] = 0xF3
         b.io[NR52] = 0x80
+        b.io[LCDC] = 0x91
+        b.io[BGP] = 0xFC
 
         save := save_path(path)
         defer delete(save)
