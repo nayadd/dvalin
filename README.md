@@ -8,6 +8,10 @@ Named after Dvalin (or Dvalinn), a dwarf craftsman of Norse myth, as a nod to Od
 
 *Pokémon Red, a 1 MB game with an MBC3 chip and battery-backed RAM. On the right, the game is saved, the emulator restarts, and Continue picks up where it left off (long pauses are shortened).*
 
+<img src="assets/pokemon-yellow-intro.gif" alt="The intro of Pokémon Yellow: Pikachu flies, surfs and floats under balloons, then winks on the title screen" width="320">
+
+*Pokémon Yellow, on an MBC5, the chip in the biggest Game Boy cartridges.*
+
 <img src="assets/zelda-intro.gif" alt="The intro of The Legend of Zelda: Link's Awakening: a ship in a storm, Link at the mast, Marin on the beach, and the title screen" width="320"> <img src="assets/zelda-walk.gif" alt="Link wakes up in Marin's house, listens to Marin, gets out of bed and walks around the room" width="320">
 
 *The Legend of Zelda: Link's Awakening. Its characters are tall sprites, 8 × 16 pixels, made of two tiles each.*
@@ -26,7 +30,7 @@ Named after Dvalin (or Dvalinn), a dwarf craftsman of Norse myth, as a nod to Od
 
 ## Status
 
-Work in progress. The CPU is complete and passes all of Blargg's CPU tests, and **Tetris and Pokémon Red are playable**. Link's Awakening runs through its intro and the first room, drawn with tall sprites. Super Mario Land runs and scrolls, thanks to MBC1 bank switching and line-by-line drawing. Games with a battery keep their saves in a `.sav` file. Sound plays in stereo on all four channels: two pulse channels, with notes that fade, stop and slide, the wave channel, which carries most games' bass lines, and the noise channel for drums and effects. MBC5 cartridges come next.
+Work in progress. The CPU is complete and passes all of Blargg's CPU tests, and **Tetris and Pokémon Red are playable**. Link's Awakening runs through its intro and the first room, drawn with tall sprites. Super Mario Land runs and scrolls, thanks to MBC1 bank switching and line-by-line drawing. Games with a battery keep their saves in a `.sav` file. Sound plays in stereo on all four channels: two pulse channels, with notes that fade, stop and slide, the wave channel, which carries most games' bass lines, and the noise channel for drums and effects. Cartridges with an MBC1, MBC3 or MBC5 chip work, so Pokémon Yellow runs too.
 
 | Part | Status |
 |---|---|
@@ -39,7 +43,7 @@ Work in progress. The CPU is complete and passes all of Blargg's CPU tests, and 
 | Timer | done |
 | Graphics (PPU) | started: background, window, sprites (8 × 8 and 8 × 16, ten per line), palettes, OAM DMA, VBlank, the LYC interrupt, line-by-line drawing |
 | Joypad input | done (keyboard: arrows, X, Z, Enter, Backspace) |
-| Cartridge banking (MBC1/3/5) | started: MBC1 (up to 512 KB) and MBC3 (up to 2 MB, no clock), with 32 KB of cartridge RAM |
+| Cartridge banking (MBC1/3/5) | MBC1 (up to 512 KB), MBC3 (up to 2 MB, no clock) and MBC5 (up to 8 MB, no rumble), with up to 128 KB of cartridge RAM |
 | Save games | done: battery-backed RAM is kept in a `.sav` file |
 | Sound (APU) | done: channels 1 and 2 (pulse), with volume envelope, note length and pitch sweep; channel 3 (wave); channel 4 (noise). Stereo, with master volume, panning and the power switch |
 
@@ -47,7 +51,7 @@ Work in progress. The CPU is complete and passes all of Blargg's CPU tests, and 
 
 1. ~~Background and sprite rendering~~ done
 2. ~~Joypad input: **Tetris playable**~~ done
-3. MBC1/3/5 and save RAM: Pokémon Red, Link's Awakening (MBC1, MBC3 and save RAM done)
+3. ~~MBC1/3/5 and save RAM: Pokémon Red and Yellow, Link's Awakening~~ done
 4. ~~Sound: four channels, in stereo~~ done
 
 ## Running it

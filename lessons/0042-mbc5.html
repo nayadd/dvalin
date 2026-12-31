@@ -1,0 +1,265 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Lesson 42 · MBC5</title>
+<link rel="stylesheet" href="../assets/style.css"><script src="../assets/quiz.js"></script></head><body><main>
+<div class="kicker">Lesson 42 · Milestone: more games</div>
+<h1>One number, two writes</h1>
+<p class="lede">MBC5 is the last cartridge chip on your list. It's the one in the biggest games, and in many homebrew games made today. It can hold 512 ROM banks, so the bank number no longer fits in one byte. About 40 minutes, in two halves.</p>
+
+<h2>What changes</h2>
+<table>
+<tr><th></th><th>MBC1 (yours)</th><th>MBC3</th><th>MBC5</th></tr>
+<tr><td>Cartridge type, at <code>0147</code></td><td><code>01–03</code></td><td><code>0F–13</code></td><td><code>19–1E</code></td></tr>
+<tr><td>ROM bank number</td><td>5 bits</td><td>7 bits</td><td><strong>9 bits</strong></td></tr>
+<tr><td>ROM bank 0 at <code>4000</code></td><td>turns into 1</td><td>turns into 1</td><td><strong>is really 0</strong></td></tr>
+<tr><td>RAM banks</td><td>4</td><td>4</td><td><strong>16</strong></td></tr>
+</table>
+
+<h2>Nine bits</h2>
+<p>A game can only write one byte at a time, so MBC5 splits the bank number over two addresses:</p>
+<table>
+<tr><th>Write to</th><th>What it sets</th></tr>
+<tr><td><code>2000–2FFF</code></td><td>the low 8 bits</td></tr>
+<tr><td><code>3000–3FFF</code></td><td>bit 8, the ninth bit. Only bit 0 of the written value counts</td></tr>
+</table>
+<p>Each write changes <strong>only its own part</strong>, and leaves the other as it was. Say bank <code>0x134</code> is selected, and the game writes <code>0x20</code> to <code>2000</code>:</p>
+<pre><code>bank now               1 0011 0100     0x134
+keep the high part     1 0000 0000     &amp; 0x100
+add the new low part   1 0010 0000     | 0x20      = 0x120</code></pre>
+<p>Now it writes 0 to <code>3000</code>:</p>
+<pre><code>bank now               1 0010 0000     0x120
+keep the low part      0 0010 0000     &amp; 0x0FF
+add the new high part  0 0010 0000     | 0 &lt;&lt; 8    = 0x020</code></pre>
+<p>It's always the same pattern: <strong><code>&amp;</code> to keep what stays, <code>|</code> to add what's new.</strong></p>
+<p class="sidenote">From Pan Docs: <a href="https://gbdev.io/pandocs/MBC5.html#registers">MBC5</a>.</p>
+
+<h2>Check yourself</h2>
+<div data-quiz="mbc5"></div>
+
+<h2>Your task: first half</h2>
+<div class="task">
+<h3>512 ROM banks</h3>
+<ol>
+<li>Add <code>MBC5</code> to the <code>Mapper</code> enum, and its cartridge types to <code>mapper</code>. Odin will now complain about <code>rom_bank_mask</code>, because its <code>switch</code> doesn't cover the new name. For MBC5, the mask of the low part is all 8 bits.</li>
+<li>In <code>Bus</code>, make <code>rom_bank</code> a <code>u16</code>.</li>
+<li>In <code>cartridge.odin</code>, write <code>select_rom_bank :: proc(b: ^Bus, addr: u16, v: u8)</code>. On an MBC5, a write to <code>3000</code> or higher sets the ninth bit. Every other write sets the low part, with the mask you already have. Call it from the <code>0x2000..=0x3FFF</code> case in <code>bus_write</code>.</li>
+<li>In <code>bus_read</code>, bank 0 should turn into 1 only when the cartridge is <strong>not</strong> an MBC5.</li>
+<li>In <code>main</code>, set <code>b.rom_bank</code> to 1, next to your other starting values. That's how the chip starts, and until now the rule in step 4 took care of it.</li>
+<li>Save the tests below as <code>code/tests/mbc5_rom_test.odin</code>.</li>
+</ol>
+<p class="sidenote">Hint for step 3: <code>v</code> is a <code>u8</code>, so convert it to <code>u16</code> <strong>before</strong> you shift it left by 8. After the shift, a <code>u8</code> would always be 0.</p>
+</div>
+<pre><code>package tests
+import "core:testing"
+import gb ".."
+
+// An MBC5 ROM where every bank starts with its own number, in two bytes: low, then high.
+mbc5_rom :: proc(banks: int, type: u8 = 0x1B) -&gt; []u8 {
+	rom := make([]u8, banks * 0x4000)
+	for bank in 0..&lt;banks {
+		rom[bank * 0x4000] = u8(bank)
+		rom[bank * 0x4000 + 1] = u8(bank &gt;&gt; 8)
+	}
+	rom[0x147] = type
+	return rom
+}
+
+// The number of the bank that's at 4000 now.
+current_bank :: proc(b: ^gb.Bus) -&gt; int {
+	return int(gb.bus_read(b, 0x4001)) &lt;&lt; 8 | int(gb.bus_read(b, 0x4000))
+}
+
+@(test)
+mbc5_type_test :: proc(t: ^testing.T) {
+	rom := make([]u8, 0x8000); defer delete(rom)
+	for type in 0x19..=0x1E {
+		rom[0x147] = u8(type)
+		testing.expectf(t, gb.mapper(rom) == .MBC5, "cartridge type %02X is an MBC5", type)
+	}
+	for type in ([]u8{0x18, 0x1F, 0x20}) {
+		rom[0x147] = type
+		testing.expectf(t, gb.mapper(rom) != .MBC5, "cartridge type %02X isn't an MBC5", type)
+	}
+}
+
+@(test)
+mbc5_all_banks_test :: proc(t: ^testing.T) {
+	rom := mbc5_rom(512); defer delete(rom)                 // 8 MB, the biggest Game Boy cartridge
+	b := gb.Bus{rom = rom}
+	for bank in 0..&lt;512 {
+		gb.bus_write(&amp;b, 0x2000, u8(bank))              // the low 8 bits
+		gb.bus_write(&amp;b, 0x3000, u8(bank &gt;&gt; 8))         // the ninth
+		testing.expect_value(t, current_bank(&amp;b), bank) // bank 0 is really bank 0
+	}
+}
+
+@(test)
+mbc5_two_writes_test :: proc(t: ^testing.T) {
+	rom := mbc5_rom(512); defer delete(rom)
+	b := gb.Bus{rom = rom}
+	gb.bus_write(&amp;b, 0x3000, 1)                             // the high bit first
+	testing.expect_value(t, current_bank(&amp;b), 0x100)
+	gb.bus_write(&amp;b, 0x2FFF, 0x34)                          // the low bits don't touch the high one
+	testing.expect_value(t, current_bank(&amp;b), 0x134)
+	gb.bus_write(&amp;b, 0x3FFF, 0)                             // and the other way around
+	testing.expect_value(t, current_bank(&amp;b), 0x34)
+	gb.bus_write(&amp;b, 0x3000, 0xFF)                          // only bit 0 counts up here
+	testing.expect_value(t, current_bank(&amp;b), 0x134)
+	gb.bus_write(&amp;b, 0x2000, 0)
+	testing.expect_value(t, current_bank(&amp;b), 0x100)
+}
+
+@(test)
+older_mappers_test :: proc(t: ^testing.T) {
+	for type in ([]u8{0x01, 0x13}) {                        // MBC1 and MBC3 work as before
+		rom := mbc5_rom(128, type); defer delete(rom)
+		b := gb.Bus{rom = rom}
+		testing.expect_value(t, current_bank(&amp;b), 1)
+		gb.bus_write(&amp;b, 0x2000, 5)
+		testing.expect_value(t, current_bank(&amp;b), 5)
+		gb.bus_write(&amp;b, 0x3000, 6)                     // here 3000 is the same as 2000
+		testing.expect_value(t, current_bank(&amp;b), 6)
+		gb.bus_write(&amp;b, 0x3000, 0)                     // and 0 still means 1
+		testing.expect_value(t, current_bank(&amp;b), 1)
+	}
+}</code></pre>
+<p>All 209 tests should pass.</p>
+
+<h2>Cartridge RAM</h2>
+<p>MBC5 can have 16 RAM banks of 8 KB, which is 128 KB. You have room for 32 KB. If you make <code>eram</code> bigger, <code>write_save</code> would make <strong>every</strong> save file 128 KB, Pokémon's too. So it's time to look at how much RAM the cartridge really has. The byte at <code>0149</code> says so:</p>
+<table>
+<tr><th>Byte at <code>0149</code></th><th>RAM</th><th>Size</th></tr>
+<tr><td><code>02</code></td><td>1 bank</td><td><code>0x2000</code></td></tr>
+<tr><td><code>03</code></td><td>4 banks</td><td><code>0x8000</code></td></tr>
+<tr><td><code>04</code></td><td>16 banks</td><td><code>0x20000</code></td></tr>
+<tr><td><code>05</code></td><td>8 banks</td><td><code>0x10000</code></td></tr>
+</table>
+<p>Yes, 5 is smaller than 4. The numbers were given out in that order.</p>
+
+<h2>Your task: second half</h2>
+<div class="task">
+<h3>16 RAM banks, and saves of the right size</h3>
+<ol>
+<li>In <code>Bus</code>, make <code>eram</code> <code>[0x20000]u8</code>.</li>
+<li><code>ram_bank_mask :: proc(m: Mapper) -&gt; u8</code>. Return 4 bits for MBC5, and 2 bits for the others. Use it in the <code>0x4000..=0x5FFF</code> case.</li>
+<li><code>ram_size :: proc(rom: []u8) -&gt; int</code>. Return the size from the table. For any other value, and for a ROM too short to have that byte, return <code>0x8000</code>, the size you've used so far.</li>
+<li>In <code>write_save</code>, write only that much of <code>eram</code>. <code>load_save</code> needs no change, because <code>copy</code> stops at the end of the shorter one.</li>
+<li>In <code>has_battery</code>, add three types: <code>0x1E</code>, an MBC5 with rumble, and <code>0x0F</code> and <code>0x10</code>, two MBC3s with a clock that were missing.</li>
+<li>Save the tests below as <code>code/tests/mbc5_ram_test.odin</code>.</li>
+</ol>
+<p class="sidenote">Hint for step 3: <code>mapper</code> and <code>has_battery</code> have the same shape: a check of the length, then a <code>switch</code> on one byte.</p>
+</div>
+<pre><code>package tests
+import "core:os"
+import "core:testing"
+import gb ".."
+
+@(test)
+mbc5_ram_banks_test :: proc(t: ^testing.T) {
+	rom := mbc5_rom(2); defer delete(rom)
+	b := gb.Bus{rom = rom}
+	gb.bus_write(&amp;b, 0x0000, 0x0A)                          // RAM on
+	for bank in 0..&lt;16 {
+		gb.bus_write(&amp;b, 0x4000, u8(bank))
+		gb.bus_write(&amp;b, 0xA000, u8(bank + 1))
+		gb.bus_write(&amp;b, 0xBFFF, u8(bank + 101))
+	}
+	for bank in 0..&lt;16 {                                    // every bank kept its own
+		gb.bus_write(&amp;b, 0x4000, u8(bank))
+		testing.expect_value(t, gb.bus_read(&amp;b, 0xA000), u8(bank + 1))
+		testing.expect_value(t, gb.bus_read(&amp;b, 0xBFFF), u8(bank + 101))
+	}
+	gb.bus_write(&amp;b, 0x4000, 0x35)                          // only the low 4 bits count
+	testing.expect_value(t, gb.bus_read(&amp;b, 0xA000), 6)
+}
+
+@(test)
+older_ram_banks_test :: proc(t: ^testing.T) {
+	for type in ([]u8{0x03, 0x13}) {
+		rom := mbc5_rom(2, type); defer delete(rom)
+		b := gb.Bus{rom = rom}
+		gb.bus_write(&amp;b, 0x0000, 0x0A)
+		gb.bus_write(&amp;b, 0x4000, 1)
+		gb.bus_write(&amp;b, 0xA000, 0x42)
+		gb.bus_write(&amp;b, 0x4000, 5)                     // 2 bits on MBC1 and MBC3: this is bank 1 again
+		testing.expect_value(t, gb.bus_read(&amp;b, 0xA000), 0x42)
+	}
+}
+
+@(test)
+ram_size_test :: proc(t: ^testing.T) {
+	rom := make([]u8, 0x8000); defer delete(rom)
+	sizes := [6]int{0x8000, 0x8000, 0x2000, 0x8000, 0x20000, 0x10000}  // codes 0 and 1 aren't used with a battery
+	for size, code in sizes {
+		rom[0x149] = u8(code)
+		testing.expect_value(t, gb.ram_size(rom), size)
+	}
+	testing.expect_value(t, gb.ram_size(rom[:0x149]), 0x8000)  // too short to have the byte: don't crash
+}
+
+@(test)
+more_batteries_test :: proc(t: ^testing.T) {
+	rom := make([]u8, 0x8000); defer delete(rom)
+	for type in ([]u8{0x0F, 0x10, 0x1E}) {                  // two MBC3s with a clock, and an MBC5 with rumble
+		rom[0x147] = type
+		testing.expectf(t, gb.has_battery(rom), "cartridge type %02X has a battery", type)
+	}
+	for type in ([]u8{0x19, 0x1A, 0x1C, 0x1D}) {
+		rom[0x147] = type
+		testing.expectf(t, !gb.has_battery(rom), "cartridge type %02X has no battery", type)
+	}
+}
+
+@(test)
+save_size_test :: proc(t: ^testing.T) {
+	path := "save_size_test.sav"
+	defer os.remove(path)
+	rom := mbc5_rom(2); defer delete(rom)
+	b := new(gb.Bus); defer free(b)
+	b.rom = rom
+	for i in 0..&lt;len(b.eram) do b.eram[i] = u8(i &gt;&gt; 13) + 1  // each bank is full of its number + 1
+	for code in ([]u8{0x02, 0x04}) {
+		rom[0x149] = code
+		gb.write_save(b, path)
+		data, err := os.read_entire_file(path, context.allocator)
+		testing.expect(t, err == nil)
+		testing.expect_value(t, len(data), code == 0x02 ? 0x2000 : 0x20000)  // 1 bank, then 16
+		testing.expect_value(t, data[len(data) - 1], code == 0x02 ? 1 : 16)
+		delete(data)
+	}
+	second := new(gb.Bus); defer free(second)               // all 16 banks come back
+	gb.load_save(second, path)
+	testing.expect_value(t, second.eram[0x1FFFF], 16)
+}</code></pre>
+<p>All 214 tests should pass.</p>
+
+<h2>Try it</h2>
+<p><strong>With a game you have.</strong> Pokémon Red also runs on an MBC5, because it never uses what's different. So make a copy that says it is one, by changing the byte at <code>0147</code> (that's 327) to <code>0x1B</code>. From the <code>code</code> folder:</p>
+<pre><code>cp "roms/Pokemon - Red Version (USA, Europe) (SGB Enhanced).gb" roms/red-mbc5.gb</code></pre>
+<pre><code>printf '\x1B' | dd of=roms/red-mbc5.gb bs=1 seek=327 conv=notrunc</code></pre>
+<pre><code>odin run . -- roms/red-mbc5.gb</code></pre>
+<p>It should play just like the original. It starts without a save, because the file has another name.</p>
+<p><strong>With a real MBC5 game.</strong> Many free homebrew games on <a href="https://itch.io/games/tag-gameboy">itch.io</a> are made with GB Studio, and most of those use this chip. Pick one that works on the original Game Boy, and not only on the Game Boy Color. If you're not sure, look at the byte at <code>0143</code>: <code>C0</code> means Color only.</p>
+<pre><code>xxd -s 0x143 -l 7 roms/some-game.gb</code></pre>
+<p>In the output, the first byte is that one, the fifth is the cartridge type, and the seventh is the RAM size.</p>
+<table>
+<tr><th>If you see</th><th>Look at</th></tr>
+<tr><td>a blank or frozen screen from the start</td><td>the ninth bit: is it cleared when the game writes 0 to <code>3000</code>?</td></tr>
+<tr><td>the title works, then garbage</td><td>the low part. Does writing it keep the ninth bit, and does it use all 8 bits?</td></tr>
+<tr><td>the save doesn't come back</td><td><code>has_battery</code>, then <code>ram_size</code></td></tr>
+</table>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://gbdev.io/pandocs/MBC5.html">Pan Docs: MBC5</a>. It's one page, and it also explains how the rumble motor works.</p>
+
+<div class="callout ask"><strong>Stuck or curious?</strong> Ask me anything, or say "check it" after any step. After this, every chip on your list is done, and we choose together what comes next.</div>
+
+<nav class="course"><a href="0041-tall-sprites.html">← Lesson 41: tall sprites</a><a href="../reference/glossary.html">Glossary</a><span>Lesson 43 →</span></nav>
+<script>
+window.QUIZZES={mbc5:[
+ {q:"Bank <code>0x105</code> is selected on an MBC5. The game writes <code>0x42</code> to <code>2000</code>. Which bank is it now?",options:["<code>0x42</code>","<code>0x142</code>","<code>0x147</code>","<code>0x105</code>"],answer:1,why:"The low part is replaced, and the ninth bit stays: 0x100 | 0x42."},
+ {q:"What does <code>bank &amp; 0x0FF</code> do?",options:["Keeps the low 8 bits, and clears the ninth","Keeps the ninth bit, and clears the rest","Sets the low 8 bits","Clears the low 8 bits"],answer:0,why:"& keeps the bits where the mask is 1. The ninth bit is 0x100, which isn't in 0x0FF."},
+ {q:"<code>v</code> is a <code>u8</code> holding 1. What is <code>u16(v &lt;&lt; 8)</code>?",options:["<code>0x100</code>","1","<code>0x80</code>","0"],answer:3,why:"The shift happens in the u8, where there's no room for bit 8, so nothing is left to convert. Convert first: u16(v) << 8."},
+ {q:"A game with cartridge type <code>0x13</code> writes 0 to <code>2000</code>. Which bank does it see at <code>4000</code>?",options:["Bank 0","Bank 1","Bank 127","None: it reads FF"],answer:1,why:"0x13 is an MBC3, where 0 still means 1. Only MBC5 can put bank 0 there."},
+ {q:"From Lesson 41: a sprite is 16 rows high. Which check is right?",options:["<code>row &gt;= 0 &amp;&amp; row &lt;= 16</code>","<code>row &gt; 0 &amp;&amp; row &lt; 16</code>","<code>row &gt;= 0 &amp;&amp; row &lt; 16</code>","<code>row &gt;= 1 &amp;&amp; row &lt;= 16</code>"],answer:2,why:"16 rows are numbered 0 to 15. The size is 16, and the last one is 15."}
+]};
+</script>
+</main></body></html>

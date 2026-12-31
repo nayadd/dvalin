@@ -6,8 +6,8 @@ import "core:strings"
 has_battery :: proc(rom: []u8) -> bool{
     if len(rom) <= 0x0147 do return false
     switch rom[0x0147] {
-        case 0x03, 0x13, 0x1B: return true
-        case                 : return false
+        case 0x03, 0x13, 0x1B, 0x0F, 0x10, 0x1E: return true
+        case                                   : return false
     }
 }
 
@@ -28,7 +28,7 @@ load_save :: proc(b: ^Bus, path: string) {
 }
 
 write_save :: proc(b: ^Bus, path: string){
-    err := os.write_entire_file(path, b.eram[:])
+    err := os.write_entire_file(path, b.eram[:ram_size(b.rom)])
 
     if err != nil{
         fmt.eprintfln("Error saving %v: %v", path, err)

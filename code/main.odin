@@ -31,6 +31,7 @@ main :: proc() {
         b.io[NR52] = 0x80
         b.io[LCDC] = 0x91
         b.io[BGP] = 0xFC
+        b.rom_bank = 1
 
         save := save_path(path)
         defer delete(save)

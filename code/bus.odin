@@ -8,9 +8,9 @@ LY   :: 0x44
 
 Bus :: struct{
     rom:           []u8,
-    vram:          [0x2000]u8, // 8kb
-    eram:          [0x8000]u8, // 32kb
-    wram:          [0x2000]u8, // 8kb
+    vram:          [0x2000]u8,  // 8kb
+    eram:          [0x20000]u8, // 128k
+    wram:          [0x2000]u8,  // 8kb
     oam:           [0xA0]u8,   // 160b
     io:            [0x80]u8,   // 128b 
     hram:          [0x7F]u8,   // 127b
@@ -19,7 +19,7 @@ Bus :: struct{
     tima_cycles:   int,        // cycles not yet turned into a TIMA tick
     ly_cycles:     int,
     buttons:       u8,         // buttons being pressed
-    rom_bank:      u8,
+    rom_bank:      u16,
     screen:        [SCREEN_H][SCREEN_W]u8,
     ram_enabled:   bool,
     ram_bank:      u8,
@@ -39,7 +39,8 @@ bus_read :: proc(b: ^Bus, addr: u16) -> u8 {
     switch addr{
         case 0x0000..=0x3FFF: if int(addr) < len(b.rom) do return b.rom[addr]
         case 0x4000..=0x7FFF: bank := int(b.rom_bank)
-                              if bank == 0 do bank = 1
+                              cartridge := mapper(b.rom)
+                              if bank == 0 && cartridge != .MBC5 do bank = 1
                               offset := bank * 0x4000 + int(addr - 0x4000)
                               if offset < len(b.rom) do return b.rom[offset]
         case 0x8000..=0x9FFF: return b.vram[addr - 0x8000]
@@ -65,9 +66,10 @@ bus_read :: proc(b: ^Bus, addr: u16) -> u8 {
 bus_write :: proc(b: ^Bus, addr: u16, v:u8) {
     switch addr{
         case 0x2000..=0x3FFF: m := mapper(b.rom)
-                              b.rom_bank = v & rom_bank_mask(m)
+                              select_rom_bank(b, addr, v)
         case 0x0000..=0x1FFF: b.ram_enabled = v & 0xF == 0xA
-        case 0x4000..=0x5FFF: b.ram_bank = v & 0x3
+        case 0x4000..=0x5FFF: m := mapper(b.rom)
+                              b.ram_bank = v & ram_bank_mask(m)
         case 0x6000..=0x7FFF: // MBC banks 
         case 0x8000..=0x9FFF: b.vram[addr - 0x8000] = v
         case 0xA000..=0xBFFF: if b.ram_enabled { 
