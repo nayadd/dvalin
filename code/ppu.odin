@@ -85,7 +85,9 @@ draw_screen :: proc(b: ^Bus, green_palette := true) {
 ppu_tick :: proc(b: ^Bus, cycles: int){
     if (b.io[LCDC] & 0x80 == 0) {
         b.io[LY] = 0
-        b.ly_cycles = 0 
+        b.ly_cycles = 0
+        b.io[STAT]  =  b.io[STAT] & 0xFC  |  0x0
+        b.stat_on = false
         return
     }
     old_ly_cycles := b.ly_cycles
@@ -97,12 +99,17 @@ ppu_tick :: proc(b: ^Bus, cycles: int){
         if b.io[LY] == 154 { b.io[LY] = 0 }
         if b.io[LY] == b.io[LYC] {
             b.io[STAT] |= 0x04
-            if b.io[STAT] & 0x40 != 0 {b.io[0x0F] |= 0x02}
         } else {
             b.io[STAT] &= ~u8(0x04)
         }
         if b.io[LY] == 144 { b.io[0x0F] |= 1}
     }
+    b.io[STAT]  =  b.io[STAT] & 0xFC  |  ppu_mode(b)
+    wire := stat_line(b)
+    if wire&& !b.stat_on{
+        b.io[0x0F] |= 0x02
+    }
+    b.stat_on = wire
 }
 
 sprite_pixel :: proc(b: ^Bus, i: int, x, y: u8) -> u8 { // the shade of sprite i at a screen pixel, or 0 if it isn't there
@@ -216,4 +223,27 @@ line_sprites :: proc(b: ^Bus, y: u8) -> ([10]int, int){
     }
 
     return list, count
+}
+
+ppu_mode :: proc(b: ^Bus) -> u8 {
+    if b.io[LY] >=144 &&  b.io[LY] <= 153 do return 1
+
+    cycles := b.ly_cycles
+
+    switch cycles {
+        case 0..=79:    return 2
+        case 80..=251:  return 3
+        case:           return 0
+    }
+}
+
+stat_line :: proc(b: ^Bus) -> bool {
+    last_bits := b.io[STAT] & 0x03
+    switch last_bits {
+        case 0: if b.io[STAT] & 0x08 != 0 do return true
+        case 1: if b.io[STAT] & 0x10 != 0 do return true
+        case 2: if b.io[STAT] & 0x20 != 0 do return true
+    }
+
+    return b.io[STAT] & 0x04 != 0 && b.io[STAT] & 0x40 != 0
 }

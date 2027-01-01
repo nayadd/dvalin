@@ -32,7 +32,8 @@ Bus :: struct{
     sample_count:  int,
     seq_cycles:    int,
     seq_step:      int,
-    sweep_timer:   int
+    sweep_timer:   int,
+    stat_on:       bool
 }
 
 bus_read :: proc(b: ^Bus, addr: u16) -> u8 {

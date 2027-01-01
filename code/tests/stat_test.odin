@@ -11,11 +11,11 @@ lyc_flag_test :: proc(t: ^testing.T) {
 	b.io[LCDC] = 0x80                          // the screen is on
 	b.io[LYC] = 3
 	gb.ppu_tick(&b, 456 * 2)
-	testing.expect_value(t, b.io[STAT], 0x00)  // line 2: no match
+	testing.expect_value(t, b.io[STAT] & 0xFC, 0x00)  // line 2: no match
 	gb.ppu_tick(&b, 456)
-	testing.expect_value(t, b.io[STAT], 0x04)  // line 3: LY == LYC, so bit 2 is on
+	testing.expect_value(t, b.io[STAT] & 0xFC, 0x04)  // line 3: LY == LYC, so bit 2 is on
 	gb.ppu_tick(&b, 456)
-	testing.expect_value(t, b.io[STAT], 0x00)  // line 4: off again
+	testing.expect_value(t, b.io[STAT] & 0xFC, 0x00)  // line 4: off again
 	testing.expect_value(t, b.io[0x0F], 0)     // nobody asked for an interrupt
 }
 
@@ -30,11 +30,11 @@ lyc_interrupt_test :: proc(t: ^testing.T) {
 	testing.expect_value(t, b.io[0x0F], 0x04)  // not yet
 	gb.ppu_tick(&b, 456)
 	testing.expect_value(t, b.io[0x0F], 0x06)  // line 3: bit 1 requested, timer kept
-	testing.expect_value(t, b.io[STAT], 0x44)  // the game's bit 6 is still there
+	testing.expect_value(t, b.io[STAT] & 0xFC, 0x44)  // the game's bit 6 is still there
 	b.io[0x0F] = 0
 	gb.ppu_tick(&b, 456)
 	testing.expect_value(t, b.io[0x0F], 0)     // line 4: only once per match
-	testing.expect_value(t, b.io[STAT], 0x40)
+	testing.expect_value(t, b.io[STAT] & 0xFC, 0x40)
 }
 
 @(test)
@@ -42,10 +42,10 @@ stat_write_test :: proc(t: ^testing.T) {
 	b: gb.Bus
 	b.io[STAT] = 0x04
 	gb.bus_write(&b, 0xFF41, 0x40)
-	testing.expect_value(t, b.io[STAT], 0x44)  // the game can't clear bit 2...
+	testing.expect_value(t, b.io[STAT] & 0xFC, 0x44)  // the game can't clear bit 2...
 	b.io[STAT] = 0x00
 	gb.bus_write(&b, 0xFF41, 0x47)
-	testing.expect_value(t, b.io[STAT], 0x40)  // ...or set bits 0 to 2
+	testing.expect_value(t, b.io[STAT] & 0xFC, 0x40)  // ...or set bits 0 to 2
 }
 
 // The background is one black column, 8 pixels wide, at the left edge. The rest is white.

@@ -20,6 +20,10 @@ Named after Dvalin (or Dvalinn), a dwarf craftsman of Norse myth, as a nod to Od
 
 *Super Mario Land, the first game here that needed bank switching. The level scrolls under a fixed score bar, because the game changes the scroll position partway down every frame. On the right, the PAUSE box is drawn on the window, a second layer on top of the background.*
 
+<img src="assets/wave.gif" alt="The word WAVE in big letters, swaying like a reflection in water" width="320">
+
+*A small test ROM that changes the scroll position after every line, using the HBlank interrupt. The picture in memory is straight.*
+
 <img src="assets/tetris-palettes.gif" alt="Tetris running in the emulator, with the screen switching between shades of green and black and white" width="320">
 
 *Tetris, playable with the keyboard. The G key switches between green and black and white.*
@@ -41,7 +45,7 @@ Work in progress. The CPU is complete and passes all of Blargg's CPU tests, and 
 | Blargg's `cpu_instrs` test ROMs | all 11 pass |
 | Interrupts and HALT | done |
 | Timer | done |
-| Graphics (PPU) | started: background, window, sprites (8 × 8 and 8 × 16, ten per line), palettes, OAM DMA, VBlank, the LYC interrupt, line-by-line drawing |
+| Graphics (PPU) | started: background, window, sprites (8 × 8 and 8 × 16, ten per line), palettes, OAM DMA, the four screen modes, VBlank and STAT interrupts, line-by-line drawing |
 | Joypad input | done (keyboard: arrows, X, Z, Enter, Backspace) |
 | Cartridge banking (MBC1/3/5) | MBC1 (up to 512 KB), MBC3 (up to 2 MB, no clock) and MBC5 (up to 8 MB, no rumble), with up to 128 KB of cartridge RAM |
 | Save games | done: battery-backed RAM is kept in a `.sav` file |

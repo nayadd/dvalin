@@ -1,0 +1,237 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Lesson 43 · The STAT modes</title>
+<link rel="stylesheet" href="../assets/style.css"><script src="../assets/quiz.js"></script></head><body><main>
+<div class="kicker">Lesson 43 · Milestone: more games</div>
+<h1>What is the screen doing now?</h1>
+<p class="lede">While a line is drawn, the screen goes through three steps. A game can ask which step it's in, or ask for an interrupt when one starts. With that, it can bend the picture line by line. About 45 minutes, in two halves.</p>
+
+<h2>Four modes</h2>
+<p>You already know that a line takes 456 cycles, and that you draw it at cycle 80. That 80 is where the first step ends:</p>
+<table>
+<tr><th>Mode</th><th>When</th><th>What the screen is doing</th></tr>
+<tr><td><strong>2</strong></td><td>cycles 0–79</td><td>looking for the sprites on this line</td></tr>
+<tr><td><strong>3</strong></td><td>cycles 80–251</td><td>drawing the pixels</td></tr>
+<tr><td><strong>0</strong></td><td>cycles 252–455</td><td>resting until the next line. It's called <strong>HBlank</strong></td></tr>
+<tr><td><strong>1</strong></td><td>lines 144–153, all of it</td><td>resting until the next frame: VBlank</td></tr>
+</table>
+<p>So on every line of the screen, the modes go 2, 3, 0. On a real Game Boy, mode 3 takes from 172 to 289 cycles, depending on what's on the line. You'll always use the shortest, 172, which is a common simplification.</p>
+<p>The mode goes in the lowest two bits of <code>STAT</code>, <code>FF41</code>. You already use two of the others:</p>
+<table>
+<tr><th>Bit</th><th>Meaning</th><th></th></tr>
+<tr><td>6</td><td>interrupt when <code>LY == LYC</code></td><td>you have this</td></tr>
+<tr><td>5</td><td>interrupt in mode 2</td><td>new</td></tr>
+<tr><td>4</td><td>interrupt in mode 1</td><td>new</td></tr>
+<tr><td>3</td><td>interrupt in mode 0</td><td>new</td></tr>
+<tr><td>2</td><td>1 while <code>LY == LYC</code></td><td>you have this</td></tr>
+<tr><td>1–0</td><td>the mode</td><td>new</td></tr>
+</table>
+<p>The game writes bits 3 to 6, and the screen sets bits 0 to 2. Your <code>bus_write</code> already keeps those apart. Mode 3 has no interrupt.</p>
+<p class="sidenote">From Pan Docs: <a href="https://gbdev.io/pandocs/Rendering.html#ppu-modes">PPU modes</a> and <a href="https://gbdev.io/pandocs/STAT.html#ff41--stat-lcd-status">STAT</a>.</p>
+
+<h2>Your task: first half</h2>
+<div class="task">
+<h3>Show the mode</h3>
+<ol>
+<li>In <code>ppu.odin</code>, write <code>ppu_mode :: proc(b: ^Bus) -&gt; u8</code>. It looks at <code>LY</code> and <code>ly_cycles</code>, and returns the mode from the first table. Which row should you check first?</li>
+<li>At the <strong>end</strong> of <code>ppu_tick</code>, after the loop, put the mode in the lowest two bits of <code>STAT</code>. The other six stay as they are: <code>&amp;</code> to keep, <code>|</code> to add, as in Lesson 42.</li>
+<li>When the screen is off, the mode is 0. So in the part of <code>ppu_tick</code> that returns early, clear those two bits, and only those.</li>
+<li>Save the tests below as <code>code/tests/mode_test.odin</code>.</li>
+<li>Three older tests compare all of <code>STAT</code>, from when the mode was always 0. This command makes them ignore the mode. Run it once, from the <code>code</code> folder:</li>
+</ol>
+<pre><code>perl -pi -e 's/t, b\.io\[STAT\], /t, b.io[STAT] &amp; 0xFC, /' tests/stat_test.odin</code></pre>
+</div>
+<pre><code>package tests
+import "core:testing"
+import gb ".."
+
+@(test)
+ppu_mode_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	mode_at :: proc(b: ^gb.Bus, line: u8, cycle: int) -&gt; u8 {
+		b.io[LY] = line
+		b.ly_cycles = cycle
+		return gb.ppu_mode(b)
+	}
+	for line in ([]u8{0, 70, 143}) {                        // every line on the screen has the same three parts
+		testing.expect_value(t, mode_at(&amp;b, line, 0), 2)
+		testing.expect_value(t, mode_at(&amp;b, line, 79), 2)
+		testing.expect_value(t, mode_at(&amp;b, line, 80), 3)
+		testing.expect_value(t, mode_at(&amp;b, line, 251), 3)
+		testing.expect_value(t, mode_at(&amp;b, line, 252), 0)
+		testing.expect_value(t, mode_at(&amp;b, line, 455), 0)
+	}
+	for line in ([]u8{144, 153}) {                          // below the screen it's mode 1 all the way
+		testing.expect_value(t, mode_at(&amp;b, line, 0), 1)
+		testing.expect_value(t, mode_at(&amp;b, line, 100), 1)
+		testing.expect_value(t, mode_at(&amp;b, line, 455), 1)
+	}
+}
+
+@(test)
+stat_mode_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	b.io[LCDC] = 0x80
+	b.io[LYC] = 200                                         // a line that never comes
+	b.io[STAT] = 0x40                                       // a bit the game has set: it has to stay
+	run_ppu(&amp;b, 40)
+	testing.expect_value(t, b.io[STAT], 0x42)
+	run_ppu(&amp;b, 40)                                         // cycle 80
+	testing.expect_value(t, b.io[STAT], 0x43)
+	run_ppu(&amp;b, 172)                                        // cycle 252
+	testing.expect_value(t, b.io[STAT], 0x40)
+	run_ppu(&amp;b, 204)                                        // the next line
+	testing.expect_value(t, b.io[STAT], 0x42)
+	run_ppu(&amp;b, 456 * 143)                                  // line 144
+	testing.expect_value(t, b.io[STAT], 0x41)
+	run_ppu(&amp;b, 456 * 10)                                   // and back at the top
+	testing.expect_value(t, b.io[STAT], 0x42)
+	b.io[LCDC] = 0x00                                       // screen off: mode 0
+	run_ppu(&amp;b, 4)
+	testing.expect_value(t, b.io[STAT], 0x40)
+}</code></pre>
+<p>All 216 tests should pass. You won't see a difference in your games yet.</p>
+
+<h2>One wire for four reasons</h2>
+<p>There are now four possible reasons for a STAT interrupt: modes 0, 1 and 2, and <code>LY == LYC</code>. They all share <strong>one wire</strong>. The wire is on while <strong>at least one</strong> reason is true and the game has asked for it.</p>
+<p>The interrupt comes only when the wire goes <strong>from off to on</strong>. While it stays on, nothing more happens. Say a game asks for modes 0 and 2:</p>
+<pre><code>mode         2    3    0    2    3    0    2    3
+wire         on   off  on   on   off  on   on   off
+interrupt              ↑              ↑</code></pre>
+<p>Mode 2 comes right after mode 0, so the wire never goes off between them. That's one interrupt per line, not two.</p>
+<p>To notice a change, you have to remember how the wire was on the last tick. It's the same idea as <code>old_ly_cycles</code>, but this value has to live in <code>Bus</code>, because it must last from one call to the next.</p>
+<p class="sidenote">From Pan Docs: <a href="https://gbdev.io/pandocs/Interrupt_Sources.html#int-48--stat-interrupt">the STAT interrupt</a>.</p>
+
+<h2>Check yourself</h2>
+<div data-quiz="stat"></div>
+
+<h2>Your task: second half</h2>
+<div class="task">
+<h3>The STAT interrupt</h3>
+<ol>
+<li>Write <code>stat_line :: proc(b: ^Bus) -&gt; bool</code>: is the wire on now? The mode is in bits 0–1 of <code>STAT</code>. If it's 0, 1 or 2, and the bit that asks for that mode is on, return <code>true</code>. Then check <code>LYC</code> in the same way: bit 2 <strong>and</strong> bit 6 have to be on.</li>
+<li>In <code>Bus</code>, add <code>stat_on: bool</code>, how the wire was on the last tick.</li>
+<li>At the very end of <code>ppu_tick</code>, after you've set the mode, get the wire with <code>stat_line</code>. If it's on and <code>b.stat_on</code> is off, request the interrupt, bit 1 of <code>0x0F</code>. Then store the new value in <code>b.stat_on</code>, <strong>every time</strong>.</li>
+<li>In the loop, remove the line that requests the interrupt for <code>LYC</code>. The wire does that now. Keep the lines that set and clear bit 2.</li>
+<li>When the screen is off, the wire is off too. Set <code>b.stat_on</code> to <code>false</code> before the early <code>return</code>.</li>
+<li>Save the tests below as <code>code/tests/stat_interrupt_test.odin</code>.</li>
+</ol>
+<p class="sidenote">Hint for step 1: a <code>switch</code> on <code>stat &amp; 0x03</code> works well, with one <code>if</code> in each case. Don't return <code>false</code> inside a case: <code>LYC</code> still has to have its turn.</p>
+</div>
+<pre><code>package tests
+import "core:testing"
+import gb ".."
+
+// Runs whole lines in steps of 4 cycles, and counts how often the STAT interrupt is requested.
+count_stat :: proc(b: ^gb.Bus, lines: int) -&gt; int {
+	count := 0
+	for _ in 0..&lt;lines * 456 / 4 {
+		b.io[0x0F] = 0
+		gb.ppu_tick(b, 4)
+		if b.io[0x0F] &amp; 0x02 != 0 do count += 1
+	}
+	return count
+}
+
+// A screen that's on, at line 0, with these STAT bits set. LYC never matches, unless a test changes it.
+stat_scene :: proc(b: ^gb.Bus, bits: u8) {
+	b.io[LCDC] = 0x80
+	b.io[LYC] = 200
+	gb.bus_write(b, 0xFF41, bits)
+}
+
+@(test)
+stat_sources_test :: proc(t: ^testing.T) {
+	frame := [4]struct{bits: u8, count: int}{
+		{0x00, 0},                                      // nobody asked
+		{0x08, 144},                                    // mode 0: once on every line of the screen
+		{0x10, 1},                                      // mode 1: once, at line 144
+		{0x20, 144},                                    // mode 2: once on every line of the screen
+	}
+	for want in frame {
+		b: gb.Bus
+		stat_scene(&amp;b, want.bits)
+		run_ppu(&amp;b, 100)                                // start in the middle of a line
+		got := count_stat(&amp;b, 154)
+		testing.expectf(t, got == want.count, "STAT %02X: expected %d interrupts in a frame, got %d", want.bits, want.count, got)
+	}
+	b: gb.Bus
+	stat_scene(&amp;b, 0x40)
+	b.io[LYC] = 50
+	testing.expect_value(t, count_stat(&amp;b, 154), 1)         // LYC: once, at line 50
+}
+
+@(test)
+hblank_time_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	stat_scene(&amp;b, 0x08)
+	run_ppu(&amp;b, 248)
+	testing.expect_value(t, b.io[0x0F] &amp; 0x02, 0)
+	run_ppu(&amp;b, 4)                                          // cycle 252: the line is drawn
+	testing.expect_value(t, b.io[0x0F] &amp; 0x02, 2)
+}
+
+@(test)
+stat_line_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	stat_scene(&amp;b, 0x28)                                    // modes 0 and 2: mode 2 comes right after mode 0
+	run_ppu(&amp;b, 100)
+	testing.expect_value(t, count_stat(&amp;b, 10), 10)         // so there's no gap, and it's one interrupt, not two
+	b = gb.Bus{}
+	stat_scene(&amp;b, 0x48)
+	b.io[LYC] = 5
+	run_ppu(&amp;b, 456 * 4 + 100)                              // the middle of line 4
+	testing.expect_value(t, count_stat(&amp;b, 1), 1)           // mode 0 of line 4 runs into LYC at line 5...
+	testing.expect_value(t, count_stat(&amp;b, 1), 0)           // ...which lasts until its own mode 0, and into line 6
+	testing.expect_value(t, count_stat(&amp;b, 1), 1)           // then it's back to normal
+}
+
+@(test)
+vblank_kept_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	stat_scene(&amp;b, 0x10)
+	run_ppu(&amp;b, 456 * 144)
+	testing.expect_value(t, b.io[0x0F], 0x03)               // both: the VBlank interrupt, and STAT for mode 1
+}
+
+@(test)
+stat_screen_off_test :: proc(t: ^testing.T) {
+	b: gb.Bus
+	stat_scene(&amp;b, 0x20)
+	run_ppu(&amp;b, 40)                                         // mode 2 of line 0
+	b.io[LCDC] = 0x00
+	run_ppu(&amp;b, 4)                                          // off...
+	b.io[0x0F] = 0
+	b.io[LCDC] = 0x80
+	run_ppu(&amp;b, 4)                                          // ...and on: a new mode 2, so a new interrupt
+	testing.expect_value(t, b.io[0x0F] &amp; 0x02, 2)
+}</code></pre>
+<p>All 221 tests should pass.</p>
+
+<h2>Try it</h2>
+<p>I made a small ROM that asks for an interrupt in mode 0. In the rest after each line, it changes <code>SCX</code> a little for the next one. From the <code>code</code> folder:</p>
+<pre><code>odin run . -- ../assets/wave.gb</code></pre>
+<p>Run it before the second half too. The word WAVE stands still then, and straight. When you're done, it should swim.</p>
+<table>
+<tr><th>If you see</th><th>Look at</th></tr>
+<tr><td>the word standing still</td><td>is bit 3 matched with mode 0? Is <code>b.stat_on</code> stored every time, also when the wire is off?</td></tr>
+<tr><td>a game that got slow or stuck</td><td>the check for off to on. Without it, there's an interrupt on every tick</td></tr>
+<tr><td>Super Mario Land's score bar sliding with the level</td><td>the <code>LYC</code> part of <code>stat_line</code></td></tr>
+</table>
+<p>Then play your own games for a bit. They should look the same as before.</p>
+<p><strong>About Super Mario Land:</strong> I hoped this would explain the last flicker in its score bar, but it doesn't. I measured it with the modes in place, and the game still changes the scroll at the same moments. So that one is still open.</p>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://gbdev.io/pandocs/Rendering.html">Pan Docs: Rendering</a>. It has a picture of a whole frame with its modes, and it explains why mode 3 isn't always the same length.</p>
+
+<div class="callout ask"><strong>Stuck or curious?</strong> Ask me anything, or say "check it" after any step. <code>ppu_mode</code> is a good first thing to show me.</div>
+
+<nav class="course"><a href="0042-mbc5.html">← Lesson 42: MBC5</a><a href="../reference/glossary.html">Glossary</a><span>Lesson 44 →</span></nav>
+<script>
+window.QUIZZES={stat:[
+ {q:"<code>LY</code> is 60 and <code>ly_cycles</code> is 300. Which mode is it?",options:["Mode 0","Mode 1","Mode 2","Mode 3"],answer:0,why:"Line 60 is on the screen, and 300 is past 252, so the line is drawn: HBlank."},
+ {q:"<code>LY</code> is 150 and <code>ly_cycles</code> is 20. Which mode is it?",options:["Mode 0","Mode 2","Mode 1","Mode 3"],answer:2,why:"Below the screen it's mode 1 for the whole line, whatever the cycle is."},
+ {q:"A game asks for modes 0 and 1. How many STAT interrupts come between the start of line 143 and the end of line 144?",options:["None","One","Two","Three"],answer:1,why:"The wire goes on at mode 0 of line 143. Mode 1 follows right away, so the wire stays on, and there's no second interrupt."},
+ {q:"What happens if you store <code>b.stat_on</code> only when the wire is on?",options:["Nothing changes","An interrupt on every tick","Only modes 0 and 2 work","One interrupt, and then never again"],answer:3,why:"It would never go back to false, so the wire would never seem to go from off to on again."},
+ {q:"From Lesson 42: which line replaces the low 8 bits of a <code>u16</code> called <code>bank</code>, and keeps the ninth?",options:["<code>bank &amp; 0x0FF | u16(v)</code>","<code>bank | u16(v)</code>","<code>bank &amp; 0x100 | u16(v)</code>","<code>bank &amp; u16(v)</code>"],answer:2,why:"& 0x100 keeps only the ninth bit and clears the rest, and then | adds the new low part."}
+]};
+</script>
+</main></body></html>

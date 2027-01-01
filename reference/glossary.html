@@ -43,6 +43,8 @@
 <tr><td>Frame</td><td>One complete redraw of the screen: 154 lines of 456 cycles, 70224 in all, about 59.7 times a second.</td></tr>
 <tr><td>LY</td><td>The line being drawn, 0 to 153, at <code>FF44</code>. Goes up every 456 cycles. Read-only, and 0 while the screen is off.</td></tr>
 <tr><td>LYC, STAT</td><td>LYC (<code>FF45</code>) holds a line number. When LY reaches it, bit 2 of STAT (<code>FF41</code>) turns on and, if bit 6 is set, interrupt bit 1 is requested.</td></tr>
+<tr><td>PPU mode</td><td>What the screen is doing, in bits 0–1 of STAT: 2 looks for sprites, 3 draws, 0 rests after a line (HBlank), 1 is VBlank. Bits 3, 4 and 5 ask for an interrupt in modes 0, 1 and 2.</td></tr>
+<tr><td>STAT line</td><td>The one wire shared by all STAT interrupt reasons. The interrupt comes only when it goes from off to on.</td></tr>
 <tr><td>Framebuffer</td><td>The finished picture kept in memory, one value per pixel. Ours is <code>b.screen[y][x]</code>, filled line by line and copied to the window once a frame.</td></tr>
 <tr><td>VBlank</td><td>Lines 144 to 153, when nothing is being drawn. Requests interrupt bit 0 as it starts, and games update the screen then.</td></tr>
 <tr><td>Sprite (object)</td><td>A tile that can go anywhere on the screen. There are 40, and shade 0 is see-through. LCDC bit 1 switches them on, and bit 2 makes them all 8×16: two tiles, the even one on top. At most 10 are drawn on each line, and where two overlap, the one further left is in front.</td></tr>
